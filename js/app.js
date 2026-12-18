@@ -928,6 +928,7 @@
   function applyTheme() {
     var dark = settings.theme === 'dark' || settings.theme === 'warm' || (settings.theme === 'auto' && mql && mql.matches);
     root.className = (dark ? 'dark' : 'light') + (settings.theme === 'warm' ? ' warm' : '') + ' ' + settings.style;
+    if (homeEl && !homeEl.classList.contains('hidden')) root.classList.add('at-home');
     var meta = document.querySelector('meta[name=theme-color]');
     if (meta) meta.content = getComputedStyle(document.body).getPropertyValue('--page').trim() || (dark ? '#1d1e20' : '#e9ecf1');
     lastFace = ''; lastCounter = {};
@@ -1289,8 +1290,9 @@
     $('homeMain').classList.remove('hidden');
     $('homePick').classList.add('hidden');
     homeEl.classList.remove('hidden');
+    root.classList.add('at-home');
   }
-  function hideHome() { homeEl.classList.add('hidden'); }
+  function hideHome() { homeEl.classList.add('hidden'); root.classList.remove('at-home'); }
   function showPick(mode) {
     pickMode = mode;
     pickDiff = settings.diff;

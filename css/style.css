@@ -79,6 +79,12 @@
 /* ===================== base ===================== */
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
+/* What shows past the page on phones (under Safari's bottom toolbar or the home indicator):
+   the bar's colour in a game, the start screen's darkest colour on the start screen. */
+html { background: var(--chrome); }
+html.at-home, html.at-home body { background: #050506; }
+html.warm.at-home, html.warm.at-home body { background: #060504; }
+html.light.at-home, html.light.at-home body { background: #e1e6ee; }
 body {
   background: var(--page); color: var(--text); font-family: var(--font-ui);
   -webkit-text-size-adjust: 100%; overscroll-behavior: none; overflow: hidden;
