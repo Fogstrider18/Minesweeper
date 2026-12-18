@@ -987,7 +987,7 @@
   }
   function wireSlides(root) {
     root.querySelectorAll('.pcard.slides').forEach(function (card) {
-      var stage = card.querySelector('.pstage'), x0 = null, y0 = 0;
+      var stage = card.querySelector('.pstage'), x0 = null, y0 = 0, swiped = 0;
       stage.addEventListener('touchstart', function (e) {
         if (e.touches.length !== 1) { x0 = null; return; }
         x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
@@ -995,17 +995,23 @@
       stage.addEventListener('touchend', function (e) {
         if (x0 === null) return;
         var t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
-        if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy) * 1.2) setStep(card, +card.dataset.step + (dx < 0 ? 1 : -1));
+        if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy) * 1.2) { swiped = Date.now(); setStep(card, +card.dataset.step + (dx < 0 ? 1 : -1)); }
       });
       // Mouse: drag sideways too, so it works on a computer.
       stage.addEventListener('mousedown', function (e) { x0 = e.clientX; y0 = e.clientY; });
       stage.addEventListener('mouseup', function (e) {
         if (x0 === null) return;
         var dx = e.clientX - x0, dy = e.clientY - y0; x0 = null;
-        if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy)) setStep(card, +card.dataset.step + (dx < 0 ? 1 : -1));
+        if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy)) { swiped = Date.now(); setStep(card, +card.dataset.step + (dx < 0 ? 1 : -1)); }
+      });
+      // Tap the board for the next step; after the last step it starts over.
+      card.querySelector('.board').addEventListener('click', function () {
+        if (Date.now() - swiped < 500) return; // the click that ends a swipe
+        var k = +card.dataset.step, n = card.querySelectorAll('.pl li').length;
+        setStep(card, k >= n ? 0 : k + 1);
       });
       card.querySelectorAll('.dots i').forEach(function (d, i) {
-        d.addEventListener('click', function () { setStep(card, i); });
+        d.addEventListener('click', function (e) { e.stopPropagation(); setStep(card, i); });
       });
       setStep(card, 0);
     });
@@ -1014,7 +1020,7 @@
     $('helpStats').innerHTML = '<dl class="help-list">' + MS.HELP_STATS.map(function (d) {
       return '<dt>' + esc(d[0]) + '</dt><dd>' + esc(d[1]) + '</dd>';
     }).join('') + '</dl>';
-    var html = '<p class="help">Swipe a board to step through it. ' +
+    var html = '<p class="help">Tap or swipe a board to step through it. ' +
       '<span class="sw key"></span> numbers to read, <span class="sw grp-p"></span><span class="sw grp-q"></span> cells they share, ' +
       '<span class="sw ans-s"></span> safe, <span class="sw ans-m"></span> mine.</p>';
     MS.HELP_PATTERNS.forEach(function (p) {
