@@ -627,27 +627,33 @@
     $('hintDots').classList.add('hidden');
     if (game) render();
   }
+  // Each step is one idea about one number. When a smaller number's cells sit
+  // inside a bigger one's ("this 1 has a mine in these two"), both go in the
+  // same step: the small group is shown with its count, and the rest of the
+  // big number's cells get what is left over.
+  var MAIN_COL = [2, 3, 4, 2, 3], INNER_COL = [0, 1, 0, 1, 0], CNAME = ['blue', 'purple', 'orange', 'pink', 'teal'];
   function buildSteps(state, reasons, targets) {
-    var nb = MS.neighbors(game.w, game.h), shown = [], steps = [];
+    var nb = MS.neighbors(game.w, game.h), steps = [];
     var groups = reasons.map(function (r) {
       var cells = nb[r].filter(function (c) { return state[c] === MS.UNKNOWN; });
       var flags = nb[r].filter(function (c) { return state[c] === MS.MINE; }).length;
-      return { num: r, cells: cells, count: state[r] - flags };
+      return { num: r, n: state[r], cells: cells, count: state[r] - flags };
     }).filter(function (g) { return g.cells.length; });
-    groups.sort(function (a, b) { return a.cells.length - b.cells.length; });
-    groups.forEach(function (g) {
-      // If a group we already showed sits inside this one, show only what is left over.
+    function inside(a, b) { return a.cells.length < b.cells.length && a.cells.every(function (c) { return b.cells.indexOf(c) >= 0; }); }
+    var used = new Set();
+    groups.sort(function (a, b) { return b.cells.length - a.cells.length; });
+    var big = groups.filter(function (g) { return !groups.some(function (o) { return inside(g, o); }); });
+    big.sort(function (a, b) { return a.cells.length - b.cells.length; });
+    big.forEach(function (g) {
       var inner = null;
-      shown.forEach(function (s0) {
-        if (s0.cells.length < g.cells.length && s0.cells.every(function (c) { return g.cells.indexOf(c) >= 0; }) &&
-            (!inner || s0.cells.length > inner.cells.length)) inner = s0;
-      });
+      groups.forEach(function (o) { if (inside(o, g) && (!inner || o.cells.length > inner.cells.length)) inner = o; });
+      var j = steps.length;
       var step = inner
-        ? { num: g.num, inner: inner, cells: g.cells.filter(function (c) { return inner.cells.indexOf(c) < 0; }), count: g.count - inner.count }
-        : { num: g.num, cells: g.cells, count: g.count };
+        ? { num: g.num, n: g.n, cells: g.cells.filter(function (c) { return inner.cells.indexOf(c) < 0; }), count: g.count - inner.count,
+            inner: { num: inner.num, n: inner.n, cells: inner.cells, count: inner.count, col: INNER_COL[j % 5] } }
+        : { num: g.num, n: g.n, cells: g.cells, count: g.count };
+      step.col = MAIN_COL[j % 5];
       steps.push(step);
-      shown.push({ cells: g.cells, count: g.count });
-      if (inner) shown.push({ cells: step.cells, count: step.count });
     });
     var clash = findClash(steps, targets);
     if (clash) steps.push(clash);
@@ -668,36 +674,35 @@
       if (X.count - max !== rest.length || X.count <= max) continue; // X's other cells must all be mines
       var forced = rest.concat(minus(Y.cells, O));
       var score = 1 + forced.filter(function (c) { return targets.indexOf(c) >= 0; }).length;
-      if (score > bestScore) { bestScore = score; best = { clash: true, xi: j, yi: l, x: X, y: Y, num: X.num, cells: O, max: max }; }
+      if (score > bestScore) { bestScore = score; best = { clash: true, x: X, y: Y, num: X.num, cells: O, max: max, rest: rest }; }
     }
     return best;
   }
   function stepClass(i) {
     if (!hintSteps) return '';
-    var k = hintSteps.i, steps = hintSteps.steps, st = steps[k], col = ' gc' + (k % 5);
+    var k = hintSteps.i, steps = hintSteps.steps, st = steps[k];
     if (st.clash) {
-      var xc = ' gc' + (st.xi % 5), yc = ' gc' + (st.yi % 5);
-      if (st.cells.indexOf(i) >= 0) return ' hx hxb' + yc + ' gk' + (st.xi % 5);
-      if (st.x.num === i) return ' hn' + xc;
-      if (st.y.num === i) return ' hn' + yc;
-      if (st.x.cells.indexOf(i) >= 0) return ' hg' + xc;
-      if (st.y.cells.indexOf(i) >= 0) return ' hf' + yc;
+      if (st.cells.indexOf(i) >= 0) return ' hx hxb gc' + st.y.col + ' gk' + st.x.col;
+      if (st.x.num === i) return ' hn gc' + st.x.col;
+      if (st.y.num === i) return ' hn gc' + st.y.col;
+      if (st.x.cells.indexOf(i) >= 0) return ' hg gc' + st.x.col;
+      if (st.y.cells.indexOf(i) >= 0) return ' hf gc' + st.y.col;
       return '';
     }
+    var col = ' gc' + st.col;
     if (st.num === i) return ' hn' + col;
-    // a cell shared with an earlier group: stripes in both colours
+    if (st.inner && st.inner.num === i) return ' hn gc' + st.inner.col;
     if (st.cells.indexOf(i) >= 0) {
-      for (var j = k - 1; j >= 0; j--) if (steps[j].cells.indexOf(i) >= 0) return ' hx' + col + ' gk' + (j % 5);
+      // a cell shared with an earlier group: stripes in both colours
+      for (var j = k - 1; j >= 0; j--) if (!steps[j].clash && steps[j].cells.indexOf(i) >= 0) return ' hx' + col + ' gk' + steps[j].col;
       return ' hg' + col;
     }
-    // the part of this number's cells already explained by an earlier group
-    if (st.inner && st.inner.cells.indexOf(i) >= 0) {
-      for (j = k - 1; j >= 0; j--) if (steps[j].cells.indexOf(i) >= 0) return ' hx' + col + ' gk' + (j % 5);
-    }
+    if (st.inner && st.inner.cells.indexOf(i) >= 0) return ' hg gc' + st.inner.col;
     // earlier steps: a faint tint, no outline and no count
     for (j = k - 1; j >= 0; j--) {
-      if (steps[j].num === i) return ' hn hf gc' + (j % 5);
-      if (steps[j].cells.indexOf(i) >= 0) return ' hf gc' + (j % 5);
+      if (steps[j].clash) continue;
+      if (steps[j].num === i) return ' hn hf gc' + steps[j].col;
+      if (steps[j].cells.indexOf(i) >= 0) return ' hf gc' + steps[j].col;
     }
     return '';
   }
@@ -745,7 +750,7 @@
       function cost(p) {
         if (p[0] - bw / 2 < 0 || p[0] + bw / 2 > W || p[1] - bh / 2 < 0 || p[1] + bh / 2 > H) return 1e9;
         var sc = 0;
-        pts.forEach(function (q) { sc += over(p, q, 2) * 50; });
+        pts.concat(busy).forEach(function (q) { sc += over(p, q, 2) * 50; });
         avoid.forEach(function (q) { sc += over(p, q, q.w * .22) * (q.c === num ? 100 : 20); });
         placed.forEach(function (q) { sc += over(p, q, -4) * 200; });
         return sc;
@@ -761,15 +766,27 @@
       badges += '<b class="hbadge ' + cls + '" style="left:' + spot[0] + 'px;top:' + spot[1] + 'px">' + text + '</b>';
     }
     function mines(n) { return n + (n === 1 ? ' mine' : ' mines'); }
+    var busy = st.cells.concat(st.clash ? st.x.cells : st.inner ? st.inner.cells : []).map(box).filter(Boolean);
+    var cap;
     if (st.clash) {
       // the shared cells first, so their "max" pill gets the best spot
-      group(st.cells, 'gc' + (st.yi % 5) + ' solid', 'max ' + st.max, 7, st.y.num);
-      group(st.x.cells, 'gc' + (st.xi % 5), 'needs ' + st.x.count, 2, st.x.num);
-    } else group(st.cells, 'gc' + (k % 5), mines(st.count), 2, st.num);
+      group(st.cells, 'gc' + st.y.col + ' solid', 'max ' + st.max, 7, st.y.num);
+      group(st.x.cells, 'gc' + st.x.col, 'needs ' + st.x.count, 2, st.x.num);
+      cap = 'The striped cells fit only ' + mines(st.max) + ', so the ' + CNAME[st.x.col] + ' ' + st.x.n + '\u2019s ' +
+        (st.rest.length === 1 ? 'other cell must be a mine.' : 'other cells must be mines.');
+    } else {
+      if (st.inner) group(st.inner.cells, 'gc' + st.inner.col, mines(st.inner.count), 2, st.inner.num);
+      group(st.cells, 'gc' + st.col, mines(st.count), 2, st.num);
+      var who = 'the ' + CNAME[st.col] + ' ' + st.n;
+      cap = st.inner
+        ? 'The ' + CNAME[st.inner.col] + ' ' + st.inner.n + ' puts ' + mines(st.inner.count) + ' in the ' + CNAME[st.inner.col] + ' cells, so ' + who +
+          (st.count ? ' needs ' + st.count + ' more in the ' + CNAME[st.col] + ' cells.' : '\u2019s other cells are safe.')
+        : 'The ' + CNAME[st.col] + ' ' + st.n + ' has ' + mines(st.count) + ' in the ' + CNAME[st.col] + ' cells.';
+    }
     layer.innerHTML = '<svg class="hint-arcs" width="' + W + '" height="' + H + '">' + svg + '</svg>' + badges;
     var dots = '';
-    for (var j = 0; j <= steps.length; j++) dots += '<i class="' + (j <= k ? 'on gc' + ((steps[j] && steps[j].clash ? steps[j].yi : j) % 5) : '') + '"></i>';
-    $('hintDots').innerHTML = dots;
+    for (var j = 0; j <= steps.length; j++) dots += '<i class="' + (j <= k ? 'on gc' + (steps[j].clash ? steps[j].y.col : steps[j].col) : '') + '"></i>';
+    $('hintDots').innerHTML = (settings.hintCaptions !== false ? '<span class="hcap">' + cap + '</span>' : '') + '<span class="hdots">' + dots + '</span>';
     $('hintDots').classList.remove('hidden');
   }
   function nextStep() {
@@ -839,8 +856,8 @@
     }
     var best = pickDeduction(d.list);
     markAssisted();
-    // Show only the numbers the deduction really needs.
-    var reasons = MS.minimizeReasons(game.w, game.h, state, best);
+    // The shortest, most direct explanation: fewest numbers, nearest, no flags.
+    var reasons = MS.shortestReasons(game.w, game.h, state, best);
     if (reasons.length > 10) {
       var targets = best.safe.concat(best.mines), nbs = MS.neighbors(game.w, game.h), near = new Set();
       targets.forEach(function (t) { nbs[t].forEach(function (x) { near.add(x); }); });
@@ -854,9 +871,9 @@
       renderPanel();
       saveGame();
     }
-    var steps = d.level >= 2 && reasons.length > 1 ? buildSteps(state, reasons, best.safe.concat(best.mines)) : [];
-    // Step-by-step only for deductions that need three or more numbers.
-    if (steps.length < 3) { finish(); return; }
+    // Step-by-step only for chains that need three or more numbers.
+    var steps = d.level >= 2 && reasons.length >= 3 ? buildSteps(state, reasons, best.safe.concat(best.mines)) : [];
+    if (steps.length < 2) { finish(); return; }
     clearHint();
     hintSteps = { steps: steps, i: 0, final: finish };
     render(); drawSteps();

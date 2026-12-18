@@ -448,6 +448,57 @@
   }
 
   /*
+   * The shortest, most direct explanation for a deduction: the fewest numbers
+   * that prove it, and among those the ones closest to the answer, with no
+   * flags around them (so the hint doesn't lean on the player's own flags)
+   * and the smallest values. Falls back to minimizeReasons if the search
+   * gets too big.
+   */
+  function shortestReasons(w, h, state, ded) {
+    if (ded.count || !ded.reasons.length) return ded.reasons;
+    var cons = buildConstraints(w, h, state);
+    if (!cons) return ded.reasons;
+    var nb = neighbors(w, h), targets = ded.safe.concat(ded.mines);
+    function dist(c) {
+      var x = c % w, y = (c - x) / w, best = Infinity;
+      targets.forEach(function (t) { var tx = t % w, ty = (t - tx) / w; best = Math.min(best, Math.max(Math.abs(tx - x), Math.abs(ty - y))); });
+      return best;
+    }
+    var cand = cons.filter(function (k) { return dist(k.cell) <= 3; }).map(function (k) {
+      var flags = nb[k.cell].some(function (x) { return state[x] === MINE; });
+      return { k: k, score: dist(k.cell) + (flags ? 3 : 0) + state[k.cell] * .3 };
+    }).sort(function (a, b) { return a.score - b.score; }).slice(0, 16);
+    var tset = new Set(targets), calls = 0, LIMIT = 4000;
+    function proves(list) {
+      var vs = new Set(), cl = list.map(function (o) { return o.k; });
+      cl.forEach(function (k) { k.cells.forEach(function (x) { vs.add(x); }); });
+      for (var t = 0; t < targets.length; t++) if (!vs.has(targets[t])) return false;
+      calls++;
+      var r = csp(Array.from(vs), cl, { budget: 20000 });
+      if (!r || r.aborted) return false;
+      var S = new Set(r.safe), M = new Set(r.mines);
+      return ded.safe.every(function (c) { return S.has(c); }) && ded.mines.every(function (c) { return M.has(c); });
+    }
+    for (var size = 1; size <= Math.min(6, cand.length); size++) {
+      var best = null, bestScore = Infinity, idx = [];
+      for (var i = 0; i < size; i++) idx.push(i);
+      while (true) {
+        var list = idx.map(function (j) { return cand[j]; });
+        var sc = list.reduce(function (a, o) { return a + o.score; }, 0);
+        if (sc < bestScore && proves(list)) { best = list; bestScore = sc; }
+        if (calls > LIMIT) return minimizeReasons(w, h, state, ded);
+        var p = size - 1;
+        while (p >= 0 && idx[p] === cand.length - size + p) p--;
+        if (p < 0) break;
+        idx[p]++;
+        for (var q = p + 1; q < size; q++) idx[q] = idx[q - 1] + 1;
+      }
+      if (best) return best.map(function (o) { return o.k.cell; });
+    }
+    return minimizeReasons(w, h, state, ded);
+  }
+
+  /*
    * Find deductions at the lowest level that has any, up to maxLevel.
    * Returns {level, list:[deductions]} or {level:0, list:[]} when stuck,
    * or null when the knowledge is inconsistent.
@@ -532,6 +583,7 @@
   }
 
   MS.minimizeReasons = minimizeReasons;
+  MS.shortestReasons = shortestReasons;
   MS.UNKNOWN = UNKNOWN;
   MS.MINE = MINE;
   MS.LEVEL_NAMES = LEVEL_NAMES;
