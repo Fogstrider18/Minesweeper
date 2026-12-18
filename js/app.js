@@ -449,11 +449,22 @@
     if (game.cells[i] === 0) { game.cells[i] = 2; game.flags++; }
     else { game.cells[i] = 0; game.flags--; }
     game.last = i;
-    if (settings.vibrate && navigator.vibrate) { try { navigator.vibrate(15); } catch (e) { /* ignore */ } }
+    haptic();
     clearHint();
     renderCell(i);
     renderPanel();
     saveGame();
+  }
+
+  // Vibrate on flag. Android uses navigator.vibrate; iPhone Safari has no vibrate API,
+  // but on iOS 18+ toggling a native switch control gives a small haptic tap.
+  var hapticLabel = $('hapticLabel');
+  function haptic() {
+    if (!settings.vibrate) return;
+    if (typeof navigator.vibrate === 'function') {
+      try { if (navigator.vibrate(15)) return; } catch (e) { /* fall through */ }
+    }
+    try { hapticLabel.click(); } catch (e) { /* not supported */ }
   }
 
   function afterMove() {
