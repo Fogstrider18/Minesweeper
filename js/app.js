@@ -1368,6 +1368,44 @@
     if (settings.mode === 'ng') prefetch(config('ng', settings.diff));
   }, 1500);
 
+  /* ---------- updates ----------
+   * Home-screen apps on iPhone are often resumed rather than reloaded, so they can keep
+   * running an old version. Ask the server which version is current whenever the app
+   * comes to the front (and every few minutes), and reload into it. A game in progress
+   * is saved first and comes back after the reload. */
+  var APP_VERSION = ($('appVersion').textContent || '').trim(), swReg = null, lastCheck = 0, updating = false;
+  function checkForUpdate(manual) {
+    if (location.protocol === 'file:' || updating) return;
+    if (!manual && Date.now() - lastCheck < 20000) return;
+    lastCheck = Date.now();
+    if (manual) $('updateState').textContent = 'Checking…';
+    fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (v) {
+      if (!v || !v.version) { if (manual) $('updateState').textContent = 'Couldn’t check'; return; }
+      if (String(v.version) === APP_VERSION) { if (manual) $('updateState').textContent = 'Up to date (' + APP_VERSION + ')'; return; }
+      applyUpdate(v.version);
+    }).catch(function () { if (manual) $('updateState').textContent = 'Offline'; });
+  }
+  function applyUpdate(v) {
+    // Never loop: if a reload for this version already happened a moment ago, stop trying for now.
+    var tried = load('ms.updTried', {});
+    if (tried.v === String(v) && Date.now() - tried.t < 120000) { $('updateState').textContent = 'Version ' + v + ' is on its way'; return; }
+    save('ms.updTried', { v: String(v), t: Date.now() });
+    updating = true;
+    toast('Updating to version ' + v + '…', 4000);
+    saveGame();
+    var done = function () { location.reload(); };
+    var steps = [];
+    if (swReg) steps.push(swReg.update().catch(function () {}));
+    if (window.caches) steps.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }).catch(function () {}));
+    Promise.all(steps).then(function () { setTimeout(done, 300); }, done);
+  }
+  $('updateBtn').addEventListener('click', function () { checkForUpdate(true); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) checkForUpdate(); });
+  window.addEventListener('focus', function () { checkForUpdate(); });
+  window.addEventListener('pageshow', function () { checkForUpdate(); });
+  setInterval(function () { if (!document.hidden) checkForUpdate(); }, 5 * 60 * 1000);
+  setTimeout(function () { checkForUpdate(); }, 1500);
+
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     var hadController = !!navigator.serviceWorker.controller, reloaded = false;
     // When a new version takes over, reload once so the page matches it.
@@ -1379,6 +1417,7 @@
     });
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+        swReg = reg;
         // Look for a new version whenever the app comes back to the front.
         document.addEventListener('visibilitychange', function () { if (!document.hidden) reg.update().catch(function () {}); });
       }).catch(function () { /* offline support unavailable */ });
