@@ -1359,6 +1359,8 @@
   $('homeSettings').addEventListener('click', function () { openSettings(true); });
   $('homeHelp').addEventListener('click', function () { $('helpBtn').click(); });
   $('homeBtn').addEventListener('click', showHome);
+  MS.practice.init();
+  $('homePractice').addEventListener('click', function () { MS.practice.open(); });
 
   /* ================= boot ================= */
 

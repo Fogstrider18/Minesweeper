@@ -75,6 +75,7 @@
         <button class="home-card hidden" id="homeContinue"><div><b>Continue</b><span id="homeContSub"></span></div><svg class="go" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
         <button class="home-card" id="homeStd" data-mode="standard"><div><b>Standard</b><span>Classic random boards.</span></div><div class="home-best" id="homeStdBest"></div><svg class="go" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
         <button class="home-card" id="homeNg" data-mode="ng"><div><b>No guess</b><span>Pure logic. Never a 50/50.</span></div><div class="home-best" id="homeNgBest"></div><svg class="go" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <button class="home-card slim" id="homePractice"><div><b>Practice</b><span>Pattern drills and a 60 second run.</span></div><svg class="go" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
       </div>
       <nav class="home-dock">
         <button id="homeStats"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Stats</button>
@@ -123,6 +124,46 @@
         <p class="help" id="gameStatus"></p>
       </div>
     </div>
+  </div>
+
+  <!-- Practice -->
+  <div class="home practice hidden" id="practice">
+    <section class="home-view" id="prMenu">
+      <button class="home-back" id="prBack">‹ Back</button>
+      <div class="home-hero small">
+        <h1 class="home-word">PRACTICE</h1>
+        <p class="home-tag">Spot the logic. Faster every time.</p>
+      </div>
+      <div class="home-actions">
+        <div class="home-label">Drills</div>
+        <button class="home-card slim" id="prCat-basics"><div><b>Basics</b><span>One number at a time.</span></div><div class="home-best"></div><svg class="go" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <button class="home-card slim" id="prCat-patterns"><div><b>Patterns</b><span>1-1, 1-2, 1-2-1 and reduction.</span></div><div class="home-best"></div><svg class="go" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <button class="home-card slim" id="prCat-advanced"><div><b>Advanced</b><span>Triangles, holes and chains.</span></div><div class="home-best"></div><svg class="go" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <button class="home-card slim" id="prCat-mixed"><div><b>Multi-step <em class="tag">Hard</em></b><span>Mixed patterns. Each step unlocks the next.</span></div><div class="home-best"></div><svg class="go" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <div class="home-label" style="margin-top:10px">Challenge</div>
+        <button class="home-card primary" id="prRun"><div><b>Timed run</b><span id="prRunBest">60 seconds, mixed</span></div><svg class="go" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </div>
+    </section>
+    <section class="home-view hidden" id="prPlay">
+      <div class="pr-top"><button class="home-back" id="prQuit">‹ Drills</button><b id="prTitle"></b><span class="pr-clock" id="prClock">0.0s</span></div>
+      <div class="pr-steps" id="prSteps"></div>
+      <p class="pr-task" id="prTask"></p>
+      <div class="pr-board-wrap"><div class="board pr-board" id="prBoard" style="--cols:8;--cs:42px;--font:24px"></div></div>
+      <div class="pr-stats pr-foot" id="prFoot"></div>
+      <div class="pr-feedback hidden" id="prFeedback"><div class="pr-msg"><b></b><span></span></div><button class="home-card primary slim" id="prNext"><div><b>Next puzzle</b></div><svg class="go" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button></div>
+    </section>
+    <section class="home-view hidden" id="prDone">
+      <div class="home-hero">
+        <p class="home-label">Timed run</p>
+        <div class="pr-score" id="prScore">0</div>
+        <p class="home-tag" id="prScoreSub"></p>
+        <div class="pr-stats"><div><b id="prAcc"></b><span>Accuracy</span></div><div><b id="prAvg"></b><span>Per puzzle</span></div><div><b id="prMiss"></b><span>Misses</span></div></div>
+      </div>
+      <div class="home-actions">
+        <button class="home-card primary" id="prAgain"><div><b>Go again</b><span>60 seconds, mixed</span></div><svg class="go" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <button class="home-card slim" id="prDoneBack"><div><b>Back to drills</b></div><svg class="go" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      </div>
+    </section>
   </div>
 
   <!-- Settings -->
@@ -243,6 +284,7 @@
   <script src="js/solver.js"></script>
   <script src="js/generator.js"></script>
   <script src="js/help.js"></script>
+  <script src="js/practice.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

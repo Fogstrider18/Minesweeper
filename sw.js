@@ -8,7 +8,7 @@ var VERSION = '17';
 var CACHE = 'minesweeper-v' + VERSION;
 var ASSETS = [
   './', 'index.html', 'css/style.css',
-  'js/solver.js', 'js/generator.js', 'js/help.js', 'js/app.js', 'js/worker.js',
+  'js/solver.js', 'js/generator.js', 'js/help.js', 'js/practice.js', 'js/app.js', 'js/worker.js',
   'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png'
 ];
