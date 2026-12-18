@@ -35,7 +35,7 @@
   var root = document.documentElement;
   var boardEl = $('board'), viewport = $('viewport'), boardWrap = $('boardWrap');
   var mineCounterEl = $('mineCounter'), timerEl = $('timer'), faceBtn = $('faceBtn');
-  var overlay = $('overlay'), overlayText = $('overlayText'), statusEl = $('status');
+  var overlay = $('overlay'), overlayText = $('overlayText');
   var toggleBtn = $('toggleBtn'), hintBtn = $('hintBtn');
   var cellEls = [];
 
@@ -93,6 +93,22 @@
     game.status = 'ready';
     overlay.classList.add('hidden');
     render();
+    centerOn(start);
+  }
+
+  // Scroll so cell i (or the middle of the board when i < 0) is in the centre of the screen.
+  function centerOn(i) {
+    requestAnimationFrame(function () {
+      var el = i >= 0 ? cellEls[i] : null;
+      if (el) {
+        viewport.scrollLeft = el.offsetLeft + boardEl.offsetLeft - (viewport.clientWidth - el.offsetWidth) / 2;
+        viewport.scrollTop = el.offsetTop + boardEl.offsetTop - (viewport.clientHeight - el.offsetHeight) / 2;
+      } else {
+        viewport.scrollLeft = (viewport.scrollWidth - viewport.clientWidth) / 2;
+        viewport.scrollTop = (viewport.scrollHeight - viewport.clientHeight) / 2;
+      }
+      updateEdges();
+    });
   }
 
   /* ---------- no-guess generation (Web Worker + one cached board per setting) ---------- */
@@ -318,33 +334,49 @@
       ? '<span class="ico flag-ico"></span>'
       : '<span class="ico dig-ico"></span>';
     toggleBtn.title = toggleFlag ? 'Tapping flags' : 'Tapping opens';
+    $('gameLabel').textContent = settings.diff === 'custom' ? 'Custom' : DIFFS[settings.diff].label;
+    $('gameSub').textContent = MODE_LABEL[settings.mode];
+    $('assistDot').style.display = game && game.hinted ? '' : 'none';
+    var c = settings.custom;
+    $('customDesc').textContent = c.w + ' × ' + c.h + ' · ' + c.m + ' mines';
     var bits = [];
     if (game) {
-      if (!(game.hinted || game.nf) || window.innerWidth > 430) bits.push(game.w + '×' + game.h + ' · ' + game.m);
-      if (game.nf) bits.push('<span class="badge nf">No flags</span>');
-      if (game.hinted) bits.push('<span class="badge">Assisted</span>');
+      bits.push(game.w + ' × ' + game.h + ', ' + game.m + ' mines');
+      if (game.nf) bits.push('no flags');
+      if (game.hinted) bits.push('assisted (' + game.hints + ' hint' + (game.hints === 1 ? '' : 's') + ')');
     }
-    statusEl.innerHTML = bits.join(' ');
+    $('gameStatus').textContent = bits.length ? 'This game: ' + bits.join(', ') + '.' : '';
   }
 
   // cellSize 0 means "auto": fit the board to the screen, but never below a tappable size.
   var curCell = 32;
   function fitSize() {
-    if (!game) return 32;
-    var frame = $('frame'), stage = document.querySelector('.stage');
-    var chromeW = frame.offsetWidth - viewport.clientWidth;
-    var chromeH = frame.offsetHeight - viewport.clientHeight;
-    var availW = stage.clientWidth - chromeW;
-    var availH = stage.clientHeight - chromeH;
-    var s = Math.floor(Math.min(availW / game.w, availH / game.h));
-    return Math.max(26, Math.min(48, s));
+    if (!game) return 40;
+    var s = Math.floor(Math.min(viewport.clientWidth / game.w, viewport.clientHeight / game.h));
+    // Too small to tap comfortably: use big cells and let the player drag around.
+    // Fill the height if that's bigger, so only sideways dragging is needed.
+    if (s < 34) s = Math.max(40, Math.min(56, Math.floor(viewport.clientHeight / game.h)));
+    return Math.min(64, s);
   }
   function applyCellSize() {
     curCell = settings.cellSize || fitSize();
     boardEl.style.setProperty('--cs', curCell + 'px');
     boardEl.style.setProperty('--font', Math.round(curCell * 0.62) + 'px');
+    requestAnimationFrame(updateEdges);
   }
-  window.addEventListener('resize', function () { if (!settings.cellSize) applyCellSize(); });
+
+  // Red arrows at the screen edges when more of the board lies that way.
+  var edges = { L: $('edgeL'), R: $('edgeR'), U: $('edgeU'), D: $('edgeD') };
+  function updateEdges() {
+    var x = viewport.scrollLeft, y = viewport.scrollTop;
+    var mx = viewport.scrollWidth - viewport.clientWidth, my = viewport.scrollHeight - viewport.clientHeight;
+    edges.L.classList.toggle('on', x > 2);
+    edges.R.classList.toggle('on', x < mx - 2);
+    edges.U.classList.toggle('on', y > 2);
+    edges.D.classList.toggle('on', y < my - 2);
+  }
+  viewport.addEventListener('scroll', updateEdges, { passive: true });
+  window.addEventListener('resize', function () { if (!settings.cellSize) applyCellSize(); else updateEdges(); });
 
   /* ================= timer ================= */
 
@@ -446,13 +478,27 @@
     if (!canPlay() || game.nf) return;
     game.clicks.r++;
     if (game.cells[i] === 1) return;
-    if (game.cells[i] === 0) { game.cells[i] = 2; game.flags++; }
+    if (game.cells[i] === 0) { game.cells[i] = 2; game.flags++; flagRing(i); }
     else { game.cells[i] = 0; game.flags--; }
     game.last = i;
     clearHint();
     renderCell(i);
     renderPanel();
     saveGame();
+  }
+
+  // A small ring pops out of a cell when a flag is placed on it.
+  function flagRing(i) {
+    var el = cellEls[i];
+    if (!el) return;
+    var r = document.createElement('div');
+    r.className = 'flag-ring';
+    r.style.left = el.offsetLeft + 'px';
+    r.style.top = el.offsetTop + 'px';
+    r.style.width = el.offsetWidth + 'px';
+    r.style.height = el.offsetHeight + 'px';
+    boardEl.appendChild(r);
+    setTimeout(function () { if (r.parentNode) r.parentNode.removeChild(r); }, 500);
   }
 
   function afterMove() {
@@ -807,17 +853,7 @@
   faceBtn.addEventListener('click', function () { newGame(); });
   hintBtn.addEventListener('click', hint);
   toggleBtn.addEventListener('click', function () { toggleFlag = !toggleFlag; renderBars(); });
-  $('zoomIn').addEventListener('click', function () { zoom(+4); });
-  $('zoomOut').addEventListener('click', function () { zoom(-4); });
-  $('zoomFit').addEventListener('click', function () {
-    settings.cellSize = 0; saveSettings(); applyCellSize(); syncSettingsForm(); toast('Board fitted to the screen');
-  });
-  function zoom(d) {
-    settings.cellSize = Math.max(16, Math.min(56, curCell + d));
-    saveSettings();
-    applyCellSize();
-    syncSettingsForm();
-  }
+  $('gameBtn').addEventListener('click', function () { renderBars(); openModal('gameModal'); });
 
   document.querySelectorAll('#modeSeg button').forEach(function (b) {
     b.addEventListener('click', function () {
@@ -829,9 +865,10 @@
   });
   document.querySelectorAll('#diffBar button').forEach(function (b) {
     b.addEventListener('click', function () {
-      if (b.dataset.diff === 'custom') { openCustom(); return; }
+      if (b.dataset.diff === 'custom') { closeModals(); openCustom(); return; }
       settings.diff = b.dataset.diff;
       saveSettings();
+      closeModals();
       newGame();
     });
   });
@@ -1105,6 +1142,7 @@
     buildBoard();
     if (game.status === 'playing') startClock();
     render();
+    centerOn(game.last >= 0 ? game.last : game.start);
     return true;
   }
 

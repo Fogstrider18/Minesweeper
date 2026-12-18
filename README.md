@@ -16,6 +16,7 @@ An offline Minesweeper web app for phone and desktop. No build step, no dependen
 - **Game stats** after every win or loss: time, 3BV (solved/total), 3BV/s, efficiency, clicks (open/flag/chord), and RQP or estimated time. The profile keeps best 3BV/s and best efficiency per difficulty.
 - **Chording**: tap (or click) a number whose mines are all flagged to open its other neighbours.
 - **Controls**: long press to flag by default; switch to tap-to-flag or an on-screen toggle in Settings. The long-press duration is adjustable (default 250 ms). Drag to move around boards bigger than the screen. On a computer, right click flags.
+- **Big board**: the cells fill the screen between a slim counter bar and a bottom toolbar; mode and difficulty live in the toolbar's game menu. Red arrows at the edges show more board off screen. A small ring pops out when you place a flag.
 - **Looks**: light or dark theme, classic or modern style.
 - **Profile**: games played, wins, win rate, best time and streaks for each mode and difficulty, plus recent games.
 - **Offline**: a service worker caches the app. On iPhone, open it in Safari, tap Share, then *Add to Home Screen*.
