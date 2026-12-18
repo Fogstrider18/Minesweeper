@@ -653,53 +653,81 @@
   }
   function stepClass(i) {
     if (!hintSteps) return '';
-    var cls = '', k = hintSteps.i, steps = hintSteps.steps;
-    for (var j = 0; j <= k; j++) {
-      var st = steps[j], old = j === k ? '' : ' hs-old', col = ' gc' + (j % 5);
-      if (st.num === i) cls = ' hn' + col + old;
-      else if (st.cells.indexOf(i) >= 0) cls = ' hg' + col + old;
+    var k = hintSteps.i, steps = hintSteps.steps, st = steps[k], col = ' gc' + (k % 5);
+    if (st.num === i) return ' hn' + col;
+    // a cell shared with an earlier group: stripes in both colours
+    if (st.cells.indexOf(i) >= 0) {
+      for (var j = k - 1; j >= 0; j--) if (steps[j].cells.indexOf(i) >= 0) return ' hx' + col + ' gk' + (j % 5);
+      return ' hg' + col;
     }
-    return cls;
+    // the part of this number's cells already explained by an earlier group
+    if (st.inner && st.inner.cells.indexOf(i) >= 0) {
+      for (j = k - 1; j >= 0; j--) if (steps[j].cells.indexOf(i) >= 0) return ' hx' + col + ' gk' + (j % 5);
+    }
+    // earlier steps: a faint tint, no outline and no count
+    for (j = k - 1; j >= 0; j--) {
+      if (steps[j].num === i) return ' hn hf gc' + (j % 5);
+      if (steps[j].cells.indexOf(i) >= 0) return ' hf gc' + (j % 5);
+    }
+    return '';
   }
-  // One group = one unit: cells that don't touch are joined by a dashed arc,
-  // and the mine count sits centred over the whole group, never on one cell.
+  // Only the current step is drawn in full: its hidden cells outlined as one
+  // group (pieces that don't touch are joined by a dashed arc) and its mine
+  // count in a pill beside the group, never on a cell.
   function drawSteps() {
-    var layer = $('hintLayer'), k = hintSteps.i, svg = '', badges = '', gw = game.w, steps = hintSteps.steps;
+    var layer = $('hintLayer'), k = hintSteps.i, gw = game.w, steps = hintSteps.steps, st = steps[k], cls = 'gc' + (k % 5), svg = '';
     layer.style.left = boardEl.offsetLeft + 'px'; layer.style.top = boardEl.offsetTop + 'px';
-    var curCells = steps[k].cells, inner = steps[k].inner;
-    var depth = {}; // how many boxes already drawn on each cell, so overlaps nest instead of hiding
-    steps.slice(0, k + 1).forEach(function (st, j) {
-      var pts = st.cells.map(function (c) { var e = cellEls[c]; return e && { c: c, x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight }; }).filter(Boolean);
-      if (!pts.length) return;
-      // full strength: this step, the group it builds on, and any group it overlaps
-      var live = j === k || (inner && inner.cells.join() === st.cells.join()) ||
-        st.cells.some(function (c) { return curCells.indexOf(c) >= 0; });
-      var cls = 'gc' + (j % 5) + (live ? '' : ' old');
-      pts.forEach(function (p) {
-        var d = depth[p.c] || 0, ins = 2 + d * 5;
-        depth[p.c] = d + 1;
-        svg += '<rect class="' + cls + '" x="' + (p.x + ins) + '" y="' + (p.y + ins) + '" width="' + (p.w - 2 * ins) + '" height="' + (p.h - 2 * ins) + '" rx="6"/>';
-      });
-      var x0 = Infinity, x1 = -Infinity, y0 = Infinity, top;
-      pts.forEach(function (p) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x + p.w); y0 = Math.min(y0, p.y); });
-      top = y0;
-      // join pieces that don't touch with a dashed arc, so the group reads as one
-      for (var a = 1; a < pts.length; a++) {
-        var best = null, bd = Infinity;
-        for (var b0 = 0; b0 < a; b0++) {
-          var d = Math.max(Math.abs(pts[a].c % gw - pts[b0].c % gw), Math.abs((pts[a].c / gw | 0) - (pts[b0].c / gw | 0)));
-          if (d < bd) { bd = d; best = pts[b0]; }
-        }
-        if (bd <= 1) continue;
-        // a flat arc along the top edge: the badge sits on it without covering numbers
-        var ax = pts[a].x + pts[a].w / 2, ay = pts[a].y + 3, bx = best.x + best.w / 2, by = best.y + 3;
-        var my = Math.min(ay, by) - pts[a].h * .18;
-        top = Math.min(top, Math.min(ay, by) + 4);
-        svg += '<path class="' + cls + '" d="M' + ax + ' ' + ay + ' Q' + ((ax + bx) / 2) + ' ' + my + ' ' + bx + ' ' + by + '"/>';
-      }
-      if (live) badges += '<b class="hbadge gc' + (j % 5) + '" style="left:' + ((x0 + x1) / 2) + 'px;top:' + top + 'px">' + st.count + '</b>';
+    function box(c) { var e = cellEls[c]; return e && { c: c, x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight }; }
+    var pts = st.cells.map(box).filter(Boolean);
+    var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    pts.forEach(function (p) {
+      svg += '<rect class="' + cls + '" x="' + (p.x + 2) + '" y="' + (p.y + 2) + '" width="' + (p.w - 4) + '" height="' + (p.h - 4) + '" rx="6"/>';
+      x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x + p.w); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y + p.h);
     });
-    layer.innerHTML = '<svg class="hint-arcs" width="' + boardEl.offsetWidth + '" height="' + boardEl.offsetHeight + '">' + svg + '</svg>' + badges;
+    var apex = null;
+    for (var a = 1; a < pts.length; a++) {
+      var best = null, bd = Infinity;
+      for (var b0 = 0; b0 < a; b0++) {
+        var d = Math.max(Math.abs(pts[a].c % gw - pts[b0].c % gw), Math.abs((pts[a].c / gw | 0) - (pts[b0].c / gw | 0)));
+        if (d < bd) { bd = d; best = pts[b0]; }
+      }
+      if (bd <= 1) continue;
+      var ax = pts[a].x + pts[a].w / 2, ay = pts[a].y + 3, bx = best.x + best.w / 2, by = best.y + 3;
+      var qy = Math.min(ay, by) - pts[a].h * .2;
+      svg += '<path class="' + cls + '" d="M' + ax + ' ' + ay + ' Q' + ((ax + bx) / 2) + ' ' + qy + ' ' + bx + ' ' + by + '"/>';
+      if (!apex) apex = [(ax + bx) / 2, (Math.min(ay, by) + qy) / 2 + (Math.max(ay, by) - Math.min(ay, by)) / 4];
+    }
+    var text = st.count + (st.count === 1 ? ' mine' : ' mines'), bw = 16 + text.length * 7, bh = 22, gap = 6;
+    var W = boardEl.offsetWidth, H = boardEl.offsetHeight, nb = box(st.num), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    // Try spots around the group and take the one that covers the fewest numbers.
+    var cw = pts[0].w, spots = [];
+    [0, -.5, .5, -1, 1].forEach(function (f) {
+      spots.push([mx + f * cw, y0 - bh / 2 - gap], [mx + f * cw, y1 + bh / 2 + gap]);
+      spots.push([x1 + bw / 2 + gap, my + f * cw], [x0 - bw / 2 - gap, my + f * cw]);
+    });
+    var numBoxes = [];
+    for (var c = 0; c < game.w * game.h; c++) if ((game.cells[c] === 1 && game.nums[c] > 0) || game.cells[c] === 2) { var bx0 = box(c); if (bx0) numBoxes.push(bx0); }
+    function over(p, q, pad) {
+      var l = Math.max(p[0] - bw / 2, q.x + pad), r = Math.min(p[0] + bw / 2, q.x + q.w - pad);
+      var t = Math.max(p[1] - bh / 2, q.y + pad), b2 = Math.min(p[1] + bh / 2, q.y + q.h - pad);
+      return l < r && t < b2 ? (r - l) * (b2 - t) : 0;
+    }
+    function cost(p) {
+      if (p[0] - bw / 2 < 0 || p[0] + bw / 2 > W || p[1] - bh / 2 < 0 || p[1] + bh / 2 > H) return 1e9;
+      var sc = 0;
+      pts.forEach(function (q) { sc += over(p, q, 2) * 50; });
+      numBoxes.forEach(function (q) { sc += over(p, q, q.w * .22) * (q.c === st.num ? 100 : 20); });
+      return sc;
+    }
+    var spot = spots[0], bestCost = Infinity;
+    spots.forEach(function (p, idx) { var sc = cost(p) + idx * .01; if (sc < bestCost) { bestCost = sc; spot = p; } });
+    // If the pill had to move away from the group, a short line ties it back:
+    // to the arc joining the group when there is one, else to the group's edge.
+    var tx = apex ? apex[0] : Math.max(x0, Math.min(x1, spot[0])), ty = apex ? apex[1] : Math.max(y0, Math.min(y1, spot[1]));
+    var ex = Math.max(spot[0] - bw / 2, Math.min(spot[0] + bw / 2, tx)), ey = Math.max(spot[1] - bh / 2, Math.min(spot[1] + bh / 2, ty));
+    if (Math.hypot(tx - ex, ty - ey) > gap + 4) svg += '<line class="' + cls + '" x1="' + ex + '" y1="' + ey + '" x2="' + tx + '" y2="' + ty + '"/><circle class="' + cls + '" cx="' + tx + '" cy="' + ty + '" r="3"/>';
+    var badge = '<b class="hbadge ' + cls + '" style="left:' + spot[0] + 'px;top:' + spot[1] + 'px">' + text + '</b>';
+    layer.innerHTML = '<svg class="hint-arcs" width="' + W + '" height="' + H + '">' + svg + '</svg>' + badge;
     var dots = '';
     for (var j = 0; j <= steps.length; j++) dots += '<i class="' + (j <= k ? 'on gc' + (j % 5) : '') + '"></i>';
     $('hintDots').innerHTML = dots;
@@ -788,7 +816,8 @@
       saveGame();
     }
     var steps = d.level >= 2 && reasons.length > 1 ? buildSteps(state, reasons) : [];
-    if (steps.length < 2) { finish(); return; }
+    // Step-by-step only for deductions that need three or more numbers.
+    if (steps.length < 3) { finish(); return; }
     clearHint();
     hintSteps = { steps: steps, i: 0, final: finish };
     render(); drawSteps();

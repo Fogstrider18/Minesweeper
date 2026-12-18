@@ -547,26 +547,27 @@ table.stats small { display: block; color: var(--muted); font-size: 11px; white-
 .board-wrap { position: relative; }
 .hint-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 4; }
 .gc0 { --gc: #3fa7ff; } .gc1 { --gc: #c77dff; } .gc2 { --gc: #ff9f43; } .gc3 { --gc: #ff5d8f; } .gc4 { --gc: #2ec4b6; }
-.c.hg, .c.hn { position: relative; }
-.c.hg::before { content: ''; position: absolute; inset: 2px; border: 2.5px dashed var(--gc); border-radius: 6px; z-index: 2; pointer-events: none;
-  background: color-mix(in srgb, var(--gc) 16%, transparent); }
-.c.hn::before { content: ''; position: absolute; inset: 0; border: 3px solid var(--gc); border-radius: 6px; z-index: 2; pointer-events: none;
-  background: color-mix(in srgb, var(--gc) 22%, transparent); }
-.c.hs-old::before { opacity: .45; }
-.hbadge { position: absolute; transform: translate(-35%, -35%); min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px;
-  display: grid; place-items: center; font: 800 13px/1 var(--font-ui, sans-serif); color: #fff; background: var(--gc);
-  box-shadow: 0 2px 6px rgba(0,0,0,.35); }
-.hbadge.old { opacity: .5; }
+.c.hg, .c.hn, .c.hf, .c.hx { position: relative; }
+.c.hg::before, .c.hn::before, .c.hf::before, .c.hx::before { content: ''; position: absolute; border-radius: 6px; z-index: 2; pointer-events: none; }
+/* current group: light tint (outline is drawn in the svg layer) */
+.c.hg::before { inset: 2px; background: color-mix(in srgb, var(--gc) 18%, transparent); }
+/* the number this step is about */
+.c.hn::before { inset: 0; border: 3px solid var(--gc); background: color-mix(in srgb, var(--gc) 22%, transparent); }
+/* earlier groups: faint tint only */
+.c.hf::before { inset: 2px; background: color-mix(in srgb, var(--gc) 12%, transparent); }
+.c.hn.hf::before { inset: 0; border: 2px solid color-mix(in srgb, var(--gc) 40%, transparent); }
+/* cells shared with what we already know: stripes */
+.gk0 { --gc2: #3fa7ff; } .gk1 { --gc2: #c77dff; } .gk2 { --gc2: #ff9f43; } .gk3 { --gc2: #ff5d8f; } .gk4 { --gc2: #2ec4b6; }
+.c.hx::before { inset: 2px; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--gc) 60%, transparent) 0 5px, color-mix(in srgb, var(--gc2) 60%, transparent) 5px 10px); }
+.hint-arcs { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.hint-arcs rect, .hint-arcs path { fill: none; stroke: var(--gc); stroke-width: 2.5; stroke-dasharray: 5 4; stroke-linecap: round; }
+.hint-arcs line { stroke: var(--gc); stroke-width: 2; }
+.hint-arcs circle { fill: var(--gc); }
+.hbadge { position: absolute; transform: translate(-50%, -50%); height: 22px; padding: 0 9px; border-radius: 11px; white-space: nowrap;
+  display: grid; place-items: center; font: 800 12px/1 var(--font-ui, sans-serif); color: #fff; background: var(--gc);
+  box-shadow: 0 0 0 2px var(--page), 0 2px 6px rgba(0,0,0,.35); }
 .hint-dots { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; gap: 6px; padding: 7px 10px;
   border-radius: 999px; background: color-mix(in srgb, var(--chrome) 88%, transparent); border: 1px solid var(--line); z-index: 6; pointer-events: none; }
 .hint-dots.hidden { display: none; }
 .hint-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
 .hint-dots i.on { background: var(--gc, var(--hint-safe)); }
-.hbadge { transform: translate(-50%, -55%); }
-.hint-arcs { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
-.hint-arcs path { fill: none; stroke: var(--gc); stroke-width: 2.5; stroke-dasharray: 5 4; stroke-linecap: round; }
-.hint-arcs path.old { opacity: .45; }
-.c.hg::before { border: 0; }
-.hint-arcs rect, .hint-arcs path { fill: none; stroke: var(--gc); stroke-width: 2.5; stroke-dasharray: 5 4; stroke-linecap: round; }
-.hint-arcs .old { opacity: .35; }
-.hbadge { min-width: 20px; height: 20px; border-radius: 10px; font-size: 12px; transform: translate(-50%, -50%); box-shadow: 0 0 0 2px var(--page), 0 2px 6px rgba(0,0,0,.35); }
