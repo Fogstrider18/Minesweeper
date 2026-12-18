@@ -16,7 +16,7 @@
 
   var DEFAULT_SETTINGS = {
     theme: 'dark', style: 'classic', flag: 'longpress', longPress: 250, cellSize: 0,
-    vibrate: true, noFlag: false, mode: 'standard', diff: 'easy',
+    noFlag: false, mode: 'standard', diff: 'easy',
     custom: { w: 20, h: 20, m: 60, logic: 3 }
   };
 
@@ -449,22 +449,10 @@
     if (game.cells[i] === 0) { game.cells[i] = 2; game.flags++; }
     else { game.cells[i] = 0; game.flags--; }
     game.last = i;
-    haptic();
     clearHint();
     renderCell(i);
     renderPanel();
     saveGame();
-  }
-
-  // Vibrate on flag. Android uses navigator.vibrate; iPhone Safari has no vibrate API,
-  // but on iOS 18+ toggling a native switch control gives a small haptic tap.
-  var hapticLabel = $('hapticLabel');
-  function haptic() {
-    if (!settings.vibrate) return;
-    if (typeof navigator.vibrate === 'function') {
-      try { if (navigator.vibrate(15)) return; } catch (e) { /* fall through */ }
-    }
-    try { hapticLabel.click(); } catch (e) { /* not supported */ }
   }
 
   function afterMove() {
@@ -888,7 +876,6 @@
     $('longPressOut').textContent = settings.longPress + ' ms';
     $('cellSize').value = settings.cellSize || curCell;
     $('cellSizeOut').textContent = settings.cellSize ? settings.cellSize + ' px' : 'Auto (' + curCell + ' px)';
-    $('vibrate').checked = !!settings.vibrate;
     $('noFlag').checked = !!settings.noFlag;
   }
 
@@ -913,7 +900,6 @@
     settings.cellSize = +e.target.value; saveSettings(); applyCellSize(); syncSettingsForm();
   });
   $('cellAuto').addEventListener('click', function () { settings.cellSize = 0; saveSettings(); applyCellSize(); syncSettingsForm(); });
-  $('vibrate').addEventListener('change', function (e) { settings.vibrate = e.target.checked; saveSettings(); });
   function setNoFlag(on) {
     if (!!settings.noFlag === on) return;
     settings.noFlag = on;

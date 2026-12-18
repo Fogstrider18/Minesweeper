@@ -113,7 +113,6 @@
         <div class="row col"><label for="longPress">Long press duration <output id="longPressOut"></output></label>
           <input type="range" id="longPress" min="100" max="1000" step="10">
         </div>
-        <div class="row"><label for="vibrate">Vibrate on flag</label><input type="checkbox" id="vibrate" class="switch"></div>
         <div class="row"><label for="noFlag">No-flag mode</label><input type="checkbox" id="noFlag" class="switch"></div>
         <p class="help">Also the crossed-out flag button at the top. With no flags you clear the board by opening safe cells only, in Standard or No guess, and those games keep their own stats and best times. Hints mark proven mines in red instead of flagging them.</p>
         <p class="help">Tap a number whose mines are all flagged to chord (open all its other neighbours). On a computer, left click opens, right click flags, and clicking a number chords. Drag to move around boards larger than the screen, and pinch to zoom.</p>
@@ -182,8 +181,6 @@
   </div>
 
   <div class="toast hidden" id="toast"></div>
-  <!-- iOS haptics: clicking this hidden switch's label makes the iPhone tap -->
-  <label id="hapticLabel" class="haptic" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
   <script src="js/solver.js"></script>
   <script src="js/generator.js"></script>
