@@ -298,3 +298,25 @@ table.stats small { display: block; color: var(--muted); font-size: 11px; white-
 .mini { border: 1px solid var(--line); background: var(--chrome-2); border-radius: 8px; padding: 4px 10px; font-size: 13px; font-weight: 600; align-self: flex-start; }
 .stats-segs { display: flex; flex-wrap: wrap; gap: 8px; }
 .light { --ring: #f08c00; }
+.reset-row { display: grid; gap: 8px; margin-top: 22px; }
+.reset-row button { margin: 0; width: 100%; padding: 11px 16px; border-radius: 10px; font-weight: 700; }
+.ghost { border: 1px solid var(--line); background: var(--chrome-2); color: var(--text); }
+.gs { position: relative; overflow: hidden; }
+.gs.gold {
+  background: linear-gradient(135deg, #3a2c05, #6b4e08); border: 1px solid #f5c542;
+  box-shadow: 0 0 12px rgba(245, 197, 66, .55); color: #ffd76a; padding-top: 16px;
+}
+.light .gs.gold { background: linear-gradient(135deg, #fff4cf, #ffe08a); color: #7a5300; box-shadow: 0 0 12px rgba(230, 170, 20, .55); }
+.gs.gold span { color: inherit; opacity: .85; }
+.gs.gold i {
+  position: absolute; top: 3px; left: 0; right: 0; font-style: normal; font-size: 9px; font-weight: 800; letter-spacing: .08em;
+}
+.gs.gold::after {
+  content: ""; position: absolute; top: 0; bottom: 0; width: 40%; left: -60%;
+  background: linear-gradient(100deg, transparent, rgba(255, 240, 190, .55), transparent);
+  animation: shimmer 2.2s ease-in-out infinite;
+}
+@keyframes shimmer { 0% { left: -60%; } 60%, 100% { left: 130%; } }
+@media (prefers-reduced-motion: reduce) { .gs.gold::after { animation: none; display: none; } }
+.gs.gold em { display: block; font-style: normal; font-size: 11px; font-weight: 700; color: #4cd07a; margin-top: 1px; }
+.light .gs.gold em { color: #138a3e; }
