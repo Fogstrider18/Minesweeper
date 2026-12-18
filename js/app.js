@@ -15,7 +15,7 @@
   var MODE_LABEL = { standard: 'Standard', ng: 'No guess' };
 
   var DEFAULT_SETTINGS = {
-    theme: 'dark', style: 'classic', flag: 'longpress', longPress: 250, cellSize: 0,
+    theme: 'warm', style: 'classic', flag: 'longpress', longPress: 250, cellSize: 0,
     noFlag: false, mode: 'standard', diff: 'easy',
     custom: { w: 20, h: 20, m: 60, logic: 3 }
   };
@@ -28,6 +28,8 @@
 
   var settings = Object.assign({}, DEFAULT_SETTINGS, load('ms.settings', {}));
   settings.custom = Object.assign({}, DEFAULT_SETTINGS.custom, settings.custom || {});
+  // Warm became the default theme: switch everyone to it once; after that their choice sticks.
+  if (!settings.warmDefault) { settings.theme = 'warm'; settings.warmDefault = true; saveSettings(); }
   function saveSettings() { save('ms.settings', settings); }
 
   /* ================= elements ================= */
@@ -924,8 +926,8 @@
 
   var mql = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
   function applyTheme() {
-    var dark = settings.theme === 'dark' || (settings.theme === 'auto' && mql && mql.matches);
-    root.className = (dark ? 'dark' : 'light') + ' ' + settings.style;
+    var dark = settings.theme === 'dark' || settings.theme === 'warm' || (settings.theme === 'auto' && mql && mql.matches);
+    root.className = (dark ? 'dark' : 'light') + (settings.theme === 'warm' ? ' warm' : '') + ' ' + settings.style;
     var meta = document.querySelector('meta[name=theme-color]');
     if (meta) meta.content = getComputedStyle(document.body).getPropertyValue('--page').trim() || (dark ? '#1d1e20' : '#e9ecf1');
     lastFace = ''; lastCounter = {};

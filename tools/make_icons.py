@@ -1,40 +1,47 @@
-"""Draw the app icons: a white mine on a graphite gradient (design C3).
+"""Draw the app icons: a champagne mine on warm black (design W1).
 
 Usage: python3 tools/make_icons.py icons
 """
 import math, sys
+import numpy as np
 from PIL import Image, ImageDraw
 
-TOP, BOTTOM = (0x3a, 0x3d, 0x44), (0x17, 0x18, 0x1c)
+CENTER, EDGE = np.array([0x2a, 0x24, 0x1c]), np.array([0x0c, 0x0a, 0x08])   # background radial gradient
+CH_A, CH_B = np.array([0xf1, 0xe2, 0xc4]), np.array([0xc9, 0xa9, 0x6e])   # champagne, top-left to bottom-right
+SHINE = (0x14, 0x11, 0x0d, 255)
 
 
 def icon(size, scale=1.0, rounded=False):
     S = size * 4
-    # diagonal gradient from top-left to bottom-right
-    grad = Image.new('RGB', (S, S))
-    px = grad.load()
-    for y in range(S):
-        for x in range(S):
-            t = (x + y) / (2 * (S - 1))
-            px[x, y] = tuple(round(a + (b - a) * t) for a, b in zip(TOP, BOTTOM))
-    im = Image.new('RGBA', (S, S), (0, 0, 0, 0))
+    yy, xx = np.mgrid[0:S, 0:S] / (S - 1)
+    # radial background, brightest a little above the middle
+    t = np.clip(np.hypot(xx - 0.5, yy - 0.4) / 0.8, 0, 1)[..., None]
+    bg = (CENTER + (EDGE - CENTER) * t).astype(np.uint8)
+    # champagne gradient for the mine, along the diagonal of the mine's box (as in the SVG)
+    u = np.clip(((xx + yy) / 2 * 1024 - 250) / 530, 0, 1)[..., None]
+    ch = (CH_A + (CH_B - CH_A) * u).astype(np.uint8)
+
     mask = Image.new('L', (S, S), 0)
-    ImageDraw.Draw(mask).rounded_rectangle([0, 0, S - 1, S - 1], radius=int(S * 0.22) if rounded else 0, fill=255)
-    im.paste(grad, (0, 0), mask)
-    d = ImageDraw.Draw(im)
+    d = ImageDraw.Draw(mask)
     c = S / 2
     r = S * 190 / 1024 * scale
     w = int(r * 0.22)
-    white = (255, 255, 255, 255)
     for k in range(8):
         a = k * math.pi / 4
         x1, y1 = c + math.cos(a) * r * 0.6, c + math.sin(a) * r * 0.6
         x2, y2 = c + math.cos(a) * r * 1.45, c + math.sin(a) * r * 1.45
-        d.line([(x1, y1), (x2, y2)], fill=white, width=w)
-        d.ellipse([x2 - w / 2, y2 - w / 2, x2 + w / 2, y2 + w / 2], fill=white)  # round cap
-    d.ellipse([c - r, c - r, c + r, c + r], fill=white)
+        d.line([(x1, y1), (x2, y2)], fill=255, width=w)
+        d.ellipse([x2 - w / 2, y2 - w / 2, x2 + w / 2, y2 + w / 2], fill=255)  # round cap
+    d.ellipse([c - r, c - r, c + r, c + r], fill=255)
+
+    im = Image.fromarray(bg, 'RGB').convert('RGBA')
+    im.paste(Image.fromarray(ch, 'RGB'), (0, 0), mask)
     sx, sy, sr = c - r * 0.35, c - r * 0.35, r * 0.22
-    d.ellipse([sx - sr, sy - sr, sx + sr, sy + sr], fill=BOTTOM + (255,))
+    ImageDraw.Draw(im).ellipse([sx - sr, sy - sr, sx + sr, sy + sr], fill=SHINE)
+    if rounded:
+        corner = Image.new('L', (S, S), 0)
+        ImageDraw.Draw(corner).rounded_rectangle([0, 0, S - 1, S - 1], radius=int(S * 0.22), fill=255)
+        im.putalpha(corner)
     return im.resize((size, size), Image.LANCZOS)
 
 
