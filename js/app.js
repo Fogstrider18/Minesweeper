@@ -1027,18 +1027,29 @@
     var html = '<p class="help">Tap or swipe a board to step through it. ' +
       '<span class="sw key"></span> numbers to read, <span class="sw grp-p"></span><span class="sw grp-q"></span> cells they share, ' +
       '<span class="sw ans-s"></span> safe, <span class="sw ans-m"></span> mine.</p>';
-    MS.HELP_PATTERNS.forEach(function (p) {
-      if (p.group) { html += '<h3 class="pgroup">' + esc(p.group) + '</h3>'; return; }
+    var group = '';
+    MS.HELP_PATTERNS.forEach(function (p, idx) {
+      if (p.group) { group = p.group; html += '<h3 class="pgroup">' + esc(p.group) + '</h3>'; return; }
       var lines = '<ul class="pl">' + p.lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>';
       if (!p.rows) { html += '<div class="pcard"><h4>' + esc(p.name) + '</h4>' + lines.replace(/<li>/g, '<li class="on">') + '</div>'; return; }
       var dots = '';
       for (var i = 0; i <= p.lines.length; i++) dots += '<i></i>';
       html += '<div class="pcard slides"><h4>' + esc(p.name) + '</h4>' +
-        '<div class="pstage">' + miniBoard(p.rows) + '<div class="dots">' + dots + '</div></div>' + lines + '</div>';
+        '<div class="pstage">' + miniBoard(p.rows) + '<div class="dots">' + dots + '</div></div>' + lines +
+        (!/^(All hidden are mines|Number already satisfied)$/.test(p.name) ? '<button class="pr-try" data-pat="' + idx + '"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Practice this pattern</button>' : '') + '</div>';
     });
     html += '<p class="help">Hints use the same colours. Harder no-guess boards need more of the later patterns. Evil always needs at least one end-of-game step.</p>';
     $('helpPatterns').innerHTML = html;
     wireSlides($('helpPatterns'));
+    $('helpPatterns').querySelectorAll('.pr-try').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var card = btn.closest('.pcard'), body = $('helpModal').querySelector('.sheet-body'), top = body.scrollTop;
+        closeModals();
+        MS.practice.openPattern(MS.HELP_PATTERNS[+btn.dataset.pat], function () {
+          openModal('helpModal'); body.scrollTop = top;
+        });
+      });
+    });
   }
   function helpTab(v) {
     segSync('helpSeg', v);

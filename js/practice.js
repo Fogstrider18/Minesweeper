@@ -19,12 +19,11 @@
   var W = 8, H = 8, M = 12;
 
   var CATS = {
-    basics: { label: 'Basics', sub: 'One number at a time.', level: 1 },
     patterns: { label: 'Patterns', sub: '1-1, 1-2, 1-2-1 and reduction.', level: 2 },
     advanced: { label: 'Advanced', sub: 'Triangles, holes and chains.', level: 3 },
     mixed: { label: 'Multi-step', sub: 'Mixed patterns. Each step unlocks the next.', level: 0, steps: 3 }
   };
-  var ORDER = ['basics', 'patterns', 'advanced', 'mixed'];
+  var ORDER = ['patterns', 'advanced', 'mixed'];
 
   /* ---------------- logic ---------------- */
   // Cells the numbers prove safe / mines right now (every consistent arrangement agrees).
@@ -97,6 +96,134 @@
     return null;
   }
 
+  /* ---------------- one named pattern ---------------- */
+  // All 8 turns and mirror images of a help-card board.
+  function variants(rows) {
+    var g = rows.map(function (r) { return r.split(''); }), out = [], seen = {};
+    function rot(a) { var h = a.length, w = a[0].length, b = []; for (var x = 0; x < w; x++) { b.push([]); for (var y = h - 1; y >= 0; y--) b[x].push(a[y][x]); } return b; }
+    function flip(a) { return a.map(function (r) { return r.slice().reverse(); }); }
+    var a = g;
+    for (var k = 0; k < 4; k++) {
+      [a, flip(a)].forEach(function (v) { var key = v.map(function (r) { return r.join(''); }).join('/'); if (!seen[key]) { seen[key] = 1; out.push(v); } });
+      a = rot(a);
+    }
+    return out;
+  }
+  // Where does the pattern sit on this board, if anywhere? Sound by construction:
+  // its key numbers must have every neighbour inside the pattern or already open.
+  function findPattern(state, vs) {
+    var nb = MS.neighbors(W, H), hits = [];
+    vs.forEach(function (v) {
+      var ph = v.length, pw = v[0].length;
+      for (var oy = 0; oy + ph <= H; oy++) for (var ox = 0; ox + pw <= W; ox++) {
+        var ok = true, safe = [], mines = [], keys = [], loose = [];
+        for (var y = 0; y < ph && ok; y++) for (var x = 0; x < pw && ok; x++) {
+          var ch = v[y][x], i = (oy + y) * W + ox + x, st = state[i];
+          if ('#pqsm'.indexOf(ch) >= 0) { if (st !== UNKNOWN) ok = false; if (ch === 's') safe.push(i); if (ch === 'm') mines.push(i); }
+          else if (ch === '*') { if (st !== MINE) ok = false; }
+          else if (ch === '.' || /[1-8]/.test(ch)) { if (st < 0) loose.push(i); }
+          else { if (st !== ch.charCodeAt(0) - 64) ok = false; keys.push(i); }
+        }
+        if (!ok) continue;
+        // blank cells may be anything unless a key number touches them; then they must be open
+        ok = loose.every(function (i) { return !keys.some(function (k) { return nb[k].indexOf(i) >= 0; }); });
+        if (!ok) continue;
+        // a pattern drawn against the board edge must sit against the edge here too
+        ok = keys.every(function (k) {
+          var ky = (k / W) | 0, kx = k % W, ty = ky - oy, tx = kx - ox;
+          for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+            var yy = ty + dy, xx = tx + dx;
+            if (yy >= 0 && xx >= 0 && yy < ph && xx < pw) continue;
+            var by = ky + dy, bx = kx + dx;
+            if (by < 0 || bx < 0 || by >= H || bx >= W) continue;
+            if (state[by * W + bx] < 0) return false;
+          }
+          return true;
+        });
+        if (ok && (safe.length || mines.length)) hits.push({ safe: safe, mines: mines, keys: keys });
+      }
+    });
+    return hits;
+  }
+  function generatePattern(pat) {
+    var vs = variants(pat.rows);
+    var t0 = Date.now();
+    for (var tries = 0; tries < 20000 && Date.now() - t0 < 300; tries++) {
+      var b = makeBoard(), state = b.state;
+      for (var guard = 0; guard < 60; guard++) {
+        var hits = hiddenLeft(state) >= 10 ? findPattern(state, vs) : [];
+        if (hits.length) {
+          var h = hits[Math.random() * hits.length | 0];
+          if (h.safe.some(function (c) { return b.mines[c]; }) || h.mines.some(function (c) { return !b.mines[c]; })) throw new Error('pattern match unsound');
+          return { cat: 'pattern', name: pat.name, nums: b.nums, mines: b.mines, state: Int16Array.from(state),
+            rounds: [{ level: 0, safe: h.safe, mines: h.mines, flagMines: !h.safe.length, list: [{ safe: h.safe, mines: h.mines, reasons: h.keys, fixed: true }] }] };
+        }
+        var d = lowest(state);
+        if (!d) break;
+        var part = d.list.slice(0, d.level >= 3 ? 1 : d.list.length);
+        apply(state, b.nums, union(part, 'safe'), union(part, 'mines'));
+      }
+    }
+    return buildAround(pat, vs);
+  }
+
+  // Rare patterns: lay the pattern down first, then fill the rest of a real
+  // board around it so every number on screen is true.
+  function buildAround(pat, vs) {
+    var nb = MS.neighbors(W, H), n = W * H;
+    for (var tries = 0; tries < 3000; tries++) {
+      var v = vs[Math.random() * vs.length | 0], ph = v.length, pw = v[0].length;
+      if (ph > H || pw > W) continue;
+      var oy = Math.random() * (H - ph + 1) | 0, ox = Math.random() * (W - pw + 1) | 0;
+      var mines = new Uint8Array(n), fixed = new Int8Array(n).fill(-1), open = [], keys = [], safe = [], mset = [], free = [];
+      for (var y = 0; y < ph; y++) for (var x = 0; x < pw; x++) {
+        var ch = v[y][x], i = (oy + y) * W + ox + x;
+        if (ch === 'm' || ch === '*') { fixed[i] = 1; if (ch === 'm') mset.push(i); }
+        else if (ch === 's') { fixed[i] = 0; safe.push(i); }
+        else if ('#pq'.indexOf(ch) >= 0) free.push(i);
+        else { fixed[i] = 0; open.push(i); if (/[A-H]/.test(ch)) keys.push([i, ch.charCodeAt(0) - 64]); }
+      }
+      // neighbours of key numbers outside the pattern: safe and open (or off the board)
+      keys.forEach(function (k) { nb[k[0]].forEach(function (j) { if (fixed[j] === -1 && free.indexOf(j) < 0) { fixed[j] = 0; open.push(j); } }); });
+      // random mines for the hidden pattern cells until the key numbers come out right
+      var okKeys = false;
+      for (var a = 0; a < 200 && !okKeys; a++) {
+        free.forEach(function (i) { mines[i] = Math.random() < .4 ? 1 : 0; });
+        for (var q = 0; q < n; q++) if (fixed[q] >= 0) mines[q] = fixed[q];
+        okKeys = keys.every(function (k) { var c = 0; nb[k[0]].forEach(function (j) { c += mines[j]; }); return c === k[1]; });
+      }
+      if (!okKeys) continue;
+      var placed = 0; for (q = 0; q < n; q++) placed += mines[q];
+      var rest = []; for (q = 0; q < n; q++) if (fixed[q] === -1 && free.indexOf(q) < 0) rest.push(q);
+      while (placed < M && rest.length) { var r = rest.splice(Math.random() * rest.length | 0, 1)[0]; mines[r] = 1; placed++; }
+      if (placed !== M) continue;
+      var nums = MS.countNumbers(W, H, mines), state = new Int16Array(n).fill(UNKNOWN);
+      var protect = new Set(safe.concat(mset, free));
+      open.forEach(function (i) { state[i] = nums[i]; });
+      for (q = 0; q < n; q++) if (fixed[q] === 1 && mset.indexOf(q) < 0) state[q] = MINE;
+      // open up the board around it the way a game would, without giving the answer away
+      var bad = false, zeros = open.filter(function (i) { return nums[i] === 0; });
+      var extra = rest.filter(function (i) { return !mines[i] && nums[i] === 0; });
+      zeros.forEach(function (z) {
+        var t = Int16Array.from(state); MS.reveal(W, H, nums, t, z);
+        if (Array.from(protect).some(function (c) { return t[c] >= 0; })) bad = true; else state = t;
+      });
+      // a few more openings elsewhere so it looks like a game in progress
+      extra.sort(function () { return Math.random() - .5; });
+      for (var e = 0, got = 0; e < extra.length && got < 3; e++) {
+        if (state[extra[e]] >= 0) continue;
+        var t2 = Int16Array.from(state); MS.reveal(W, H, nums, t2, extra[e]);
+        if (!Array.from(protect).some(function (c) { return t2[c] >= 0; })) { state = t2; got++; }
+      }
+      if (bad || hiddenLeft(state) < 10) continue;
+      var pr = proven(state);
+      if (!safe.every(function (c) { return pr.safe.indexOf(c) >= 0; }) || !mset.every(function (c) { return pr.mines.indexOf(c) >= 0; })) continue;
+      return { cat: 'pattern', name: pat.name, nums: nums, mines: mines, state: state,
+        rounds: [{ level: 0, safe: safe, mines: mset, flagMines: !safe.length, list: [{ safe: safe, mines: mset, reasons: keys.map(function (k) { return k[0]; }), fixed: true }] }] };
+    }
+    return null;
+  }
+
   /* ---------------- stats ---------------- */
   var KEY = 'ms.practice';
   function loadStats() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
@@ -125,26 +252,33 @@
   }
 
   function open() { el.classList.remove('hidden'); renderMenu(); }
-  function close() { stopTimer(); el.classList.add('hidden'); run = null; }
+  function close() {
+    stopTimer(); el.classList.add('hidden'); run = null;
+    var f = onExit; onExit = null; if (f) f();
+  }
 
+  var patNow = null;
   function startPuzzle(cat) {
-    var p = generate(cat);
-    if (!p) { start(cat); return; }
+    var p = cat === 'pattern' ? generatePattern(patNow) : generate(cat);
+    if (!p) { if (cat === 'pattern') { close(); return; } startPuzzle(cat); return; }
     cur = { p: p, cat: cat, t0: Date.now(), round: 0, found: new Set(), wrong: -1, done: false, flags: new Set() };
-    $('prTitle').textContent = run ? 'Timed run' : CATS[cat].label;
-    $('prTask').textContent = 'Tap every cell the numbers prove safe.';
+    $('prTitle').textContent = run ? 'Timed run' : cat === 'pattern' ? p.name : CATS[cat].label;
+    $('prTask').textContent = cat !== 'pattern' ? 'Tap every cell the numbers prove safe.'
+      : p.rounds[0].flagMines ? 'Find the ' + p.name + ' and hold to flag its mines.' : 'Find the ' + p.name + ' and tap the cells it proves safe.';
     $('prFeedback').className = 'pr-feedback hidden';
     $('prFoot').classList.remove('hidden');
+    $('prQuit').textContent = cat === 'pattern' ? '‹ Help' : '‹ Drills';
     renderSteps();
     renderBoard();
     renderFoot();
     showView('prPlay');
     startTimer();
   }
-  function start(cat) { startPuzzle(cat); }
+  var onExit = null;
+  function openPattern(pat, exit) { patNow = pat; onExit = exit || null; run = null; el.classList.remove('hidden'); startPuzzle('pattern'); }
 
   function renderFoot() {
-    var r = loadStats()[cur.cat] || {}, items;
+    var r = loadStats()[statKey()] || {}, items;
     if (run) items = [[run.score, 'Solved'], [run.miss, 'Misses'], [CATS[cur.cat].label, 'This one']];
     else items = [[r.streak || 0, 'Streak'], [r.n ? Math.round(100 * r.ok / r.n) + '%' : '–', 'Right'], [r.ok ? fmt(r.t / r.ok) : '–', 'Average']];
     $('prFoot').innerHTML = items.map(function (x) { return '<div><b>' + x[0] + '</b><span>' + x[1] + '</span></div>'; }).join('');
@@ -204,6 +338,7 @@
     if (st[i] !== UNKNOWN) return;
     if (cur.flags.has(i)) cur.flags.delete(i); else cur.flags.add(i);
     renderBoard();
+    advance();
   }
   function flash(list, cls) { var m = {}; list.forEach(function (c) { m[c] = cls; }); return m; }
 
@@ -213,6 +348,7 @@
     while (cur.round < cur.p.rounds.length) {
       var R = cur.p.rounds[cur.round];
       if (R.safe.some(function (c) { return st[c] === UNKNOWN; })) break;
+      if (R.flagMines && R.mines.some(function (c) { return !cur.flags.has(c); })) break;
       R.mines.forEach(function (c) { st[c] = MINE; });
       cur.round++;
     }
@@ -220,8 +356,9 @@
     if (cur.round >= cur.p.rounds.length) solved();
   }
 
+  function statKey() { return cur.cat === 'pattern' ? 'pat:' + cur.p.name : cur.cat; }
   function record(ok, ms) {
-    var s = loadStats(), r = s[cur.cat] || (s[cur.cat] = { n: 0, ok: 0, t: 0 });
+    var s = loadStats(), key = statKey(), r = s[key] || (s[key] = { n: 0, ok: 0, t: 0 });
     r.n++; if (ok) { r.ok++; r.t += ms; r.streak = (r.streak || 0) + 1; } else r.streak = 0;
     saveStats(s);
     if (run) { if (ok) run.score++; else run.miss++; }
@@ -247,13 +384,15 @@
     // Show what the numbers did prove: the safe cells and the numbers that prove them.
     var R = cur.p.rounds[cur.round], marks = {}, st = cur.p.state;
     var ded = R.list.filter(function (d) { return d.safe.some(function (c) { return st[c] === UNKNOWN; }); })[0] || R.list[0];
-    var reasons = MS.minimizeReasons(W, H, st, ded);
+    var reasons = ded.fixed ? ded.reasons : MS.minimizeReasons(W, H, st, ded);
     reasons.forEach(function (c) { marks[c] = 'hr'; });
     ded.safe.forEach(function (c) { if (st[c] === UNKNOWN) marks[c] = 'hs'; });
-    marks[i] = cur.p.mines[i] ? 'hm' : 'hw';
+    if (ded.fixed) ded.mines.forEach(function (c) { if (st[c] === UNKNOWN && !cur.flags.has(c)) marks[c] = 'hm'; });
+    marks[i] = cur.p.mines[i] ? 'hm pr-x' : 'hw pr-x';
     renderBoard(marks);
     var why = cur.p.mines[i] ? 'That cell was a mine.' : 'That cell was safe, but nothing on the board proved it.';
-    showFeedback('bad', 'Not proven', why + ' The highlighted numbers prove the green cells safe (' + MS.LEVEL_NAMES[R.level].toLowerCase() + ' logic).');
+    showFeedback('bad', 'Not proven', why + (ded.fixed ? ' Here is the ' + cur.p.name + ': the highlighted numbers prove the green cells safe' + (ded.mines.length ? ' and the red cells mines.' : '.')
+      : ' The highlighted numbers prove the green cells safe (' + MS.LEVEL_NAMES[R.level].toLowerCase() + ' logic).'));
     if (run) setTimeout(function () { if (run) startPuzzle(randomCat()); }, 1600);
   }
 
@@ -266,7 +405,7 @@
     $('prNext').classList.toggle('hidden', !!run);
   }
 
-  function randomCat() { var r = Math.random(); return r < .3 ? 'basics' : r < .7 ? 'patterns' : 'advanced'; }
+  function randomCat() { return Math.random() < .55 ? 'patterns' : 'advanced'; }
   function startRun() {
     run = { end: Date.now() + 60000, score: 0, miss: 0 };
     startPuzzle(randomCat());
@@ -306,14 +445,16 @@
     el = $('practice');
     if (!el) return;
     ORDER.forEach(function (k) { $('prCat-' + k).addEventListener('click', function () { run = null; startPuzzle(k); }); });
+    // opened from the start screen: no help page to return to
+    $('homePractice') && $('homePractice').addEventListener('click', function () { onExit = null; });
     $('prRun').addEventListener('click', startRun);
     $('prBack').addEventListener('click', close);
-    $('prQuit').addEventListener('click', function () { stopTimer(); run = null; renderMenu(); });
+    $('prQuit').addEventListener('click', function () { stopTimer(); run = null; if (cur && cur.cat === 'pattern') close(); else renderMenu(); });
     $('prNext').addEventListener('click', function () { startPuzzle(cur.cat); });
     $('prAgain').addEventListener('click', startRun);
     $('prDoneBack').addEventListener('click', renderMenu);
     wireBoard();
   }
 
-  MS.practice = { open: open, close: close, init: init, generate: generate, proven: proven, _cur: function () { return cur; }, _run: function () { return run; }, _endRun: function () { if (run) { run.end = Date.now(); } } };
+  MS.practice = { open: open, openPattern: openPattern, generatePattern: generatePattern, close: close, init: init, generate: generate, proven: proven, _cur: function () { return cur; }, _run: function () { return run; }, _endRun: function () { if (run) { run.end = Date.now(); } } };
 })(typeof self !== 'undefined' ? self : this);

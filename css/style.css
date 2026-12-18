@@ -535,3 +535,9 @@ table.stats small { display: block; color: var(--muted); font-size: 11px; white-
 .pr-foot.hidden { display: none; }
 .pr-foot b { font-size: 18px; }
 .pr-foot > div { text-align: center; }
+.pr-try { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 12px; padding: 11px 14px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--chrome-2); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; }
+.pr-try svg { width: 14px; height: 14px; fill: currentColor; }
+.pr-try:active { transform: scale(.985); }
+.pr-board .c.pr-x { position: relative; box-shadow: inset 0 0 0 3px #d23a41; }
+.pr-board .c.pr-x::before { content: '✕'; position: absolute; inset: 0; display: grid; place-items: center; font: 800 22px/1 var(--font-ui, sans-serif); color: #b3262d; z-index: 1; }
