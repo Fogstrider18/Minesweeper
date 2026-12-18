@@ -484,3 +484,12 @@ table.stats small { display: block; color: var(--muted); font-size: 11px; white-
 .home-switch input.switch:checked { background: var(--h-accent); }
 .home-switch input.switch:checked::after { transform: translateX(20px); background: var(--h-accent-text); }
 .bar .face { width: 48px; height: 48px; }
+#homePick { overflow-y: auto; }
+#homePick .home-switch { padding: 12px 20px; }
+@media (max-height: 760px) {
+  #homePick .home-hero.small { padding: 8px 0 18px; }
+  #homePick .home-hero.small .home-logo { display: none; }
+  #homePick .home-hero.small .home-word { margin-top: 6px; }
+  #homePick .home-back { margin-top: 4px; }
+  #homePick .home-actions { gap: 10px; }
+}

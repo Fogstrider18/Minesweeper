@@ -949,6 +949,7 @@
     settings.noFlag = e.target.checked;
     saveSettings();
     renderHomeBests();
+    syncPick();
   });
   // In game the settings sheet shows only gameplay options; the start screen shows everything.
   function openSettings(full) {
