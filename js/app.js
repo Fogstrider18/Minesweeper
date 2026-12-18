@@ -516,7 +516,8 @@
     render();
     saveGame();
     var tags = [];
-    if (rec && rec.newBest) tags.push('New best time!');
+    var nRec = rec && rec.gs && rec.gs.rec ? Object.keys(rec.gs.rec).filter(function (k) { return rec.gs.rec[k]; }).length : 0;
+    if (nRec) tags.push(nRec === 1 ? 'New record!' : nRec + ' new records!');
     if (game.nf) tags.push('No flags');
     if (game.hinted) tags.push('Assisted · ' + game.hints + ' hint' + (game.hints === 1 ? '' : 's'));
     showResult('You win!', tags.join(' · '), true, rec && rec.gs);
@@ -596,15 +597,20 @@
   }
 
   function statTiles(gs, won) {
+    var r = gs.rec || {}, pv = gs.prev || {};
     var rows = [
-      [gs.time.toFixed(2) + 's', won ? 'Time' : 'Time · ' + gs.pct + '% cleared'],
+      [gs.time.toFixed(2) + 's', won ? 'Time' : 'Time · ' + gs.pct + '% cleared', r.time && '↓ was ' + (pv.time / 1000).toFixed(2) + 's'],
       [won ? String(gs.bbbv) : gs.solved + ' / ' + gs.bbbv, '3BV'],
-      [gs.bbbvs.toFixed(2), '3BV/s'],
-      [gs.eff + '%', 'Efficiency'],
+      [gs.bbbvs.toFixed(2), '3BV/s', r.bbbvs && '↑ was ' + (+pv.bbbvs).toFixed(2)],
+      [gs.eff + '%', 'Efficiency', r.eff && '↑ was ' + pv.eff + '%'],
       [String(gs.clicks), 'Clicks · ' + gs.l + ' open, ' + gs.r + ' flag, ' + gs.d + ' chord'],
       [won ? (gs.time * gs.time / Math.max(1, gs.bbbv)).toFixed(1) : (gs.est ? gs.est.toFixed(1) + 's' : '—'), won ? 'RQP' : 'Estimated time']
     ];
-    return rows.map(function (r) { return '<div class="gs"><b>' + r[0] + '</b><span>' + r[1] + '</span></div>'; }).join('');
+    return rows.map(function (q) {
+      return q[2]
+        ? '<div class="gs gold"><i>NEW BEST</i><b>' + q[0] + '</b><em>' + q[2] + '</em><span>' + q[1] + '</span></div>'
+        : '<div class="gs"><b>' + q[0] + '</b><span>' + q[1] + '</span></div>';
+    }).join('');
   }
 
   /* ================= hints ================= */
@@ -1000,16 +1006,19 @@
     var gs = gameStats(g, won);
     rec.played++;
     rec.time += t;
-    var newBest = false;
+    var newBest = false, prevBest = rec.best, prev3 = rec.best3bvs, prevEff = rec.bestEff;
+    gs.rec = {};
+    gs.prev = { time: prevBest, bbbvs: prev3, eff: prevEff };
     if (won) {
       rec.wins++;
       rec.cur++;
       if (rec.cur > rec.bestStreak) rec.bestStreak = rec.cur;
       if (g.hinted) rec.assisted++;
       else {
-        if (g.diff !== 'custom' && (rec.best == null || t < rec.best)) { rec.best = t; newBest = true; }
-        if (rec.best3bvs == null || gs.bbbvs > rec.best3bvs) rec.best3bvs = +gs.bbbvs.toFixed(3);
-        if (rec.bestEff == null || gs.eff > rec.bestEff) rec.bestEff = gs.eff;
+        // A stat glows gold on the result card only when it beats an earlier record.
+        if (g.diff !== 'custom' && (prevBest == null || t < prevBest)) { rec.best = t; newBest = prevBest != null; gs.rec.time = newBest; }
+        if (prev3 == null || gs.bbbvs > prev3) { rec.best3bvs = +gs.bbbvs.toFixed(3); gs.rec.bbbvs = prev3 != null; }
+        if (prevEff == null || gs.eff > prevEff) { rec.bestEff = gs.eff; gs.rec.eff = prevEff != null; }
       }
     } else {
       rec.cur = 0;
@@ -1029,6 +1038,7 @@
     if (!statsMode) statsMode = settings.mode;
     segSync('statsModeSeg', statsMode);
     segSync('statsFlagSeg', statsNF ? 'nf' : 'flags');
+    $('resetView').textContent = 'Reset ' + viewName() + ' stats';
     var tot = { played: 0, wins: 0, assisted: 0, time: 0 };
     ['standard', 'ng', 'standard_nf', 'ng_nf'].forEach(function (m) {
       var b = stats[m] || {};
@@ -1088,16 +1098,33 @@
   $('profileBtn').addEventListener('click', function () {
     statsMode = settings.mode; statsNF = !!settings.noFlag; renderProfile(); openModal('profileModal');
   });
-  $('resetStats').addEventListener('click', function () {
-    $('confirmText').textContent = 'Reset all stats and game history? This cannot be undone.';
+  function viewName() { return MODE_LABEL[statsMode] + ' · ' + (statsNF ? 'No flags' : 'Flags'); }
+  var pendingReset = null;
+  function askReset(text, action) {
+    $('confirmText').textContent = text;
+    pendingReset = action;
     openModal('confirmModal');
+  }
+  $('resetView').addEventListener('click', function () {
+    var bk = statsMode + (statsNF ? '_nf' : ''), mode = statsMode, nf = statsNF;
+    askReset('Are you sure? This resets your ' + viewName() + ' stats, records and recent games. It cannot be undone.', function () {
+      stats[bk] = {};
+      stats.history = stats.history.filter(function (h) { return !(h.mode === mode && !!h.nf === nf); });
+    });
   });
-  $('confirmNo').addEventListener('click', function () { $('confirmModal').classList.add('hidden'); });
+  $('resetAll').addEventListener('click', function () {
+    askReset('Are you sure? This resets every stat, record and recent game in every mode. It cannot be undone.', function () {
+      stats = { standard: {}, ng: {}, history: [] };
+    });
+  });
+  $('confirmNo').addEventListener('click', function () { pendingReset = null; $('confirmModal').classList.add('hidden'); });
   $('confirmYes').addEventListener('click', function () {
-    stats = { standard: {}, ng: {}, history: [] };
+    if (pendingReset) pendingReset();
+    pendingReset = null;
     save('ms.stats', stats);
     $('confirmModal').classList.add('hidden');
     renderProfile();
+    toast('Stats reset');
   });
 
   /* ================= toast ================= */
