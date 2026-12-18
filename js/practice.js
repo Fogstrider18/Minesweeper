@@ -30,11 +30,19 @@
   function proven(state) {
     var cons = MS.buildConstraints(W, H, state);
     if (!cons || !cons.length) return { safe: [], mines: [] };
-    var vars = new Set();
-    cons.forEach(function (k) { k.cells.forEach(function (c) { vars.add(c); }); });
-    var r = MS.csp(Array.from(vars), cons, { budget: 300000 });
-    if (!r || r.aborted) return { safe: [], mines: [] };
-    return { safe: r.safe, mines: r.mines };
+    // Solve each separate group of numbers on its own: smaller searches, never cut short.
+    var parent = cons.map(function (_, i) { return i; }), owner = new Map();
+    function find(i) { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; }
+    cons.forEach(function (k, i) { k.cells.forEach(function (c) { if (owner.has(c)) parent[find(i)] = find(owner.get(c)); else owner.set(c, i); }); });
+    var groups = new Map();
+    cons.forEach(function (k, i) { var r = find(i); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(k); });
+    var safe = [], mines = [];
+    groups.forEach(function (g) {
+      var vars = new Set(); g.forEach(function (k) { k.cells.forEach(function (c) { vars.add(c); }); });
+      var r = MS.csp(Array.from(vars), g, { budget: 2000000 });
+      if (r && !r.aborted) { safe = safe.concat(r.safe); mines = mines.concat(r.mines); }
+    });
+    return { safe: safe, mines: mines };
   }
   function lowest(state) { var d = MS.deduce(W, H, state, M, 3); return d && d.level ? d : null; }
   function union(list, key) {

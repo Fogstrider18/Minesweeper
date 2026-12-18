@@ -170,15 +170,17 @@
     function set(v, val, queue) {
       assign[v] = val; trail.push(v); unassigned--;
       if (val) total++;
-      var lst = varCons[v];
+      // Update every constraint of v before reporting a conflict: unset() undoes
+      // all of them, so stopping halfway would leave the counters wrong.
+      var lst = varCons[v], ok = true;
       for (var j = 0; j < lst.length; j++) {
         var cc = lst[j];
         unCnt[cc]--; if (val) mineCnt[cc]++;
-        if (mineCnt[cc] > target[cc] || mineCnt[cc] + unCnt[cc] < target[cc]) return false;
-        if (unCnt[cc] && (mineCnt[cc] === target[cc] || mineCnt[cc] + unCnt[cc] === target[cc])) queue.push(cc);
+        if (mineCnt[cc] > target[cc] || mineCnt[cc] + unCnt[cc] < target[cc]) ok = false;
+        else if (unCnt[cc] && (mineCnt[cc] === target[cc] || mineCnt[cc] + unCnt[cc] === target[cc])) queue.push(cc);
       }
-      if (total > hi || total + unassigned < lo) return false;
-      return true;
+      if (total > hi || total + unassigned < lo) ok = false;
+      return ok;
     }
 
     function unset(mark) {
