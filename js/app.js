@@ -955,6 +955,93 @@
   $('nfBtn').addEventListener('click', function () { setNoFlag(!settings.noFlag); });
   $('settingsBtn').addEventListener('click', function () { syncSettingsForm(); openModal('settingsModal'); });
 
+  /* ---------- help ---------- */
+  function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  function miniBoard(rows) {
+    var w = rows[0].length, html = '<div class="board mini" style="--cols:' + w + ';--cs:34px;--font:21px">';
+    rows.forEach(function (row) {
+      for (var x = 0; x < row.length; x++) {
+        var ch = row[x], cls = 'c', txt = '';
+        if (ch === 's') cls += ' ans-s';
+        else if (ch === 'm') cls += ' ans-m';
+        else if (ch === 'p') cls += ' grp-p';
+        else if (ch === 'q') cls += ' grp-q';
+        else if (ch === '*') cls += ' f';
+        else if (ch === '.') cls += ' r';
+        else if (/[1-8]/.test(ch)) { cls += ' r n' + ch; txt = ch; }
+        else if (/[A-H]/.test(ch)) { var n = ch.charCodeAt(0) - 64; cls += ' r key n' + n; txt = String(n); }
+        html += '<div class="' + cls + '">' + txt + '</div>';
+      }
+    });
+    return html + '</div>';
+  }
+  // Show step k of a pattern card: k lines lit; marks from step 1; answer on the last.
+  function setStep(card, k) {
+    var n = card.querySelectorAll('.pl li').length;
+    k = Math.max(0, Math.min(n, k));
+    card.dataset.step = k;
+    card.classList.toggle('st-mark', k >= 1);
+    card.classList.toggle('st-done', k >= n);
+    card.querySelectorAll('.pl li').forEach(function (li, i) { li.classList.toggle('on', i < k); });
+    card.querySelectorAll('.dots i').forEach(function (d, i) { d.classList.toggle('on', i === k); });
+  }
+  function wireSlides(root) {
+    root.querySelectorAll('.pcard.slides').forEach(function (card) {
+      var stage = card.querySelector('.pstage'), x0 = null, y0 = 0;
+      stage.addEventListener('touchstart', function (e) {
+        if (e.touches.length !== 1) { x0 = null; return; }
+        x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+      }, { passive: true });
+      stage.addEventListener('touchend', function (e) {
+        if (x0 === null) return;
+        var t = e.changedTouches[0], dx = t.clientX - x0, dy = t.clientY - y0; x0 = null;
+        if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy) * 1.2) setStep(card, +card.dataset.step + (dx < 0 ? 1 : -1));
+      });
+      // Mouse: drag sideways too, so it works on a computer.
+      stage.addEventListener('mousedown', function (e) { x0 = e.clientX; y0 = e.clientY; });
+      stage.addEventListener('mouseup', function (e) {
+        if (x0 === null) return;
+        var dx = e.clientX - x0, dy = e.clientY - y0; x0 = null;
+        if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy)) setStep(card, +card.dataset.step + (dx < 0 ? 1 : -1));
+      });
+      card.querySelectorAll('.dots i').forEach(function (d, i) {
+        d.addEventListener('click', function () { setStep(card, i); });
+      });
+      setStep(card, 0);
+    });
+  }
+  function renderHelp() {
+    $('helpStats').innerHTML = '<dl class="help-list">' + MS.HELP_STATS.map(function (d) {
+      return '<dt>' + esc(d[0]) + '</dt><dd>' + esc(d[1]) + '</dd>';
+    }).join('') + '</dl>';
+    var html = '<p class="help">Swipe a board to step through it. ' +
+      '<span class="sw key"></span> numbers to read, <span class="sw grp-p"></span><span class="sw grp-q"></span> cells they share, ' +
+      '<span class="sw ans-s"></span> safe, <span class="sw ans-m"></span> mine.</p>';
+    MS.HELP_PATTERNS.forEach(function (p) {
+      if (p.group) { html += '<h3 class="pgroup">' + esc(p.group) + '</h3>'; return; }
+      var lines = '<ul class="pl">' + p.lines.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>';
+      if (!p.rows) { html += '<div class="pcard"><h4>' + esc(p.name) + '</h4>' + lines.replace(/<li>/g, '<li class="on">') + '</div>'; return; }
+      var dots = '';
+      for (var i = 0; i <= p.lines.length; i++) dots += '<i></i>';
+      html += '<div class="pcard slides"><h4>' + esc(p.name) + '</h4>' +
+        '<div class="pstage">' + miniBoard(p.rows) + '<div class="dots">' + dots + '</div></div>' + lines + '</div>';
+    });
+    html += '<p class="help">Hints use the same colours. Harder no-guess boards need more of the later patterns. Evil always needs at least one end-of-game step.</p>';
+    $('helpPatterns').innerHTML = html;
+    wireSlides($('helpPatterns'));
+  }
+  function helpTab(v) {
+    segSync('helpSeg', v);
+    $('helpStats').classList.toggle('hidden', v !== 'stats');
+    $('helpPatterns').classList.toggle('hidden', v !== 'patterns');
+  }
+  document.querySelectorAll('#helpSeg button').forEach(function (b) {
+    b.addEventListener('click', function () { helpTab(b.dataset.v); });
+  });
+  $('helpBtn').addEventListener('click', function () {
+    renderHelp(); helpTab('stats'); closeModals(); openModal('helpModal');
+  });
+
   /* ---------- custom ---------- */
   function openCustom() {
     var c = settings.custom;
