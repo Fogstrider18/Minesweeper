@@ -75,8 +75,8 @@
       </div>
       <div class="home-actions">
         <button class="home-card hidden" id="homeContinue"><div><b>Continue</b><span id="homeContSub"></span></div><svg class="go" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-        <button class="home-card" id="homeStd" data-mode="standard"><div><b>Standard</b><span>Classic random boards.</span></div><svg class="go" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-        <button class="home-card" id="homeNg" data-mode="ng"><div><b>No guess</b><span>Pure logic. Never a 50/50.</span></div><svg class="go" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <button class="home-card" id="homeStd" data-mode="standard"><div><b>Standard</b><span>Classic random boards.</span></div><div class="home-best" id="homeStdBest"></div><svg class="go" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <button class="home-card" id="homeNg" data-mode="ng"><div><b>No guess</b><span>Pure logic. Never a 50/50.</span></div><div class="home-best" id="homeNgBest"></div><svg class="go" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
       </div>
       <nav class="home-dock">
         <button id="homeStats"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Stats</button>
@@ -94,10 +94,10 @@
       <div class="home-actions">
         <div class="home-label">Difficulty</div>
         <div class="home-diffs" id="homeDiffs">
-          <button data-diff="easy"><b>Easy</b><span>9 × 9 · 10 mines</span></button>
-          <button data-diff="medium"><b>Medium</b><span>16 × 16 · 40 mines</span></button>
-          <button data-diff="hard"><b>Hard</b><span>30 × 16 · 99 mines</span></button>
-          <button data-diff="evil"><b>Evil</b><span>30 × 20 · 130 mines</span></button>
+          <button data-diff="easy"><b>Easy</b><span>9 × 9 · 10 mines</span><em class="best"></em></button>
+          <button data-diff="medium"><b>Medium</b><span>16 × 16 · 40 mines</span><em class="best"></em></button>
+          <button data-diff="hard"><b>Hard</b><span>30 × 16 · 99 mines</span><em class="best"></em></button>
+          <button data-diff="evil"><b>Evil</b><span>30 × 20 · 130 mines</span><em class="best"></em></button>
         </div>
         <button class="home-card slim" id="homeCustom"><div><b>Custom</b><span id="homeCustomSub">Your own size</span></div><svg class="go" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
         <button class="home-card primary" id="homePlay"><div><b id="homePlayLabel">Play</b><span id="homePlaySub"></span></div><svg class="go" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
@@ -160,7 +160,7 @@
         <h3>Help</h3>
         <button class="row-btn" id="helpBtn"><span>Stats and patterns guide</span><span class="chev">›</span></button>
         <h3>About</h3>
-        <p class="help">Works offline once loaded. On iPhone, tap Share then “Add to Home Screen” to install it like an app. Version <span id="appVersion">13</span>. New versions load automatically when you're online.</p>
+        <p class="help">Works offline once loaded. On iPhone, tap Share then “Add to Home Screen” to install it like an app. Version <span id="appVersion">14</span>. New versions load automatically when you're online.</p>
       </div>
     </div>
   </div>

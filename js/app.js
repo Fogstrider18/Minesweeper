@@ -1289,8 +1289,23 @@
     $('homeNg').classList.toggle('primary', settings.mode === 'ng');
     $('homeMain').classList.remove('hidden');
     $('homePick').classList.add('hidden');
+    renderHomeBests();
     homeEl.classList.remove('hidden');
     root.classList.add('at-home');
+  }
+  // Personal bests shown on the start screen (for the current flags setting).
+  function fmtBest(ms) {
+    var t = ms / 1000;
+    return t < 60 ? t.toFixed(2) + 's' : Math.floor(t / 60) + ':' + ('0' + Math.floor(t % 60)).slice(-2);
+  }
+  function bestsFor(mode) { return stats[mode + (settings.noFlag ? '_nf' : '')] || {}; }
+  function renderHomeBests() {
+    ['standard', 'ng'].forEach(function (mode) {
+      var b = bestsFor(mode), top = null;
+      ['evil', 'hard', 'medium', 'easy'].some(function (d) { if (b[d] && b[d].best != null) { top = d; return true; } });
+      $(mode === 'ng' ? 'homeNgBest' : 'homeStdBest').innerHTML = top
+        ? '<small>Best · ' + DIFFS[top].label + '</small>' + fmtBest(b[top].best) : '';
+    });
   }
   function hideHome() { homeEl.classList.add('hidden'); root.classList.remove('at-home'); }
   function showPick(mode) {
@@ -1305,7 +1320,12 @@
     $('homePick').classList.remove('hidden');
   }
   function syncPick() {
-    document.querySelectorAll('#homeDiffs button').forEach(function (b) { b.classList.toggle('on', b.dataset.diff === pickDiff); });
+    var bests = bestsFor(pickMode);
+    document.querySelectorAll('#homeDiffs button').forEach(function (b) {
+      b.classList.toggle('on', b.dataset.diff === pickDiff);
+      var r = bests[b.dataset.diff];
+      b.querySelector('.best').textContent = r && r.best != null ? 'Best ' + fmtBest(r.best) : '';
+    });
     $('homeCustom').style.borderColor = pickDiff === 'custom' ? 'var(--h-accent)' : '';
     $('homePlayLabel').textContent = 'Play ' + (pickDiff === 'custom' ? 'Custom' : DIFFS[pickDiff].label);
     $('homePlaySub').textContent = MODE_LABEL[pickMode] + (settings.noFlag ? ' · No flags on' : '');
