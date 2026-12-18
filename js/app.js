@@ -229,6 +229,7 @@
       cls += ' r m';
     }
     if (i === g.exploded) cls += ' boom';
+    if (hintSteps) cls += stepClass(i);
     if (hintState) {
       if (hintState.wrong.has(i)) cls += ' hw';
       else if (hintState.mines.has(i) && game.nf) cls += ' hm';
@@ -615,7 +616,80 @@
 
   /* ================= hints ================= */
 
+  // Step-by-step hints: each tap on the bulb shows one number and the hidden
+  // cells it covers, outlined with how many mines are in there. The last tap
+  // shows the answer.
+  var hintSteps = null;
+  function clearSteps() {
+    if (!hintSteps) return;
+    hintSteps = null;
+    var layer = $('hintLayer'); if (layer) layer.innerHTML = '';
+    $('hintDots').classList.add('hidden');
+    if (game) render();
+  }
+  function buildSteps(state, reasons) {
+    var nb = MS.neighbors(game.w, game.h), shown = [], steps = [];
+    var groups = reasons.map(function (r) {
+      var cells = nb[r].filter(function (c) { return state[c] === MS.UNKNOWN; });
+      var flags = nb[r].filter(function (c) { return state[c] === MS.MINE; }).length;
+      return { num: r, cells: cells, count: state[r] - flags };
+    }).filter(function (g) { return g.cells.length; });
+    groups.sort(function (a, b) { return a.cells.length - b.cells.length; });
+    groups.forEach(function (g) {
+      // If a group we already showed sits inside this one, show only what is left over.
+      var inner = null;
+      shown.forEach(function (s0) {
+        if (s0.cells.length < g.cells.length && s0.cells.every(function (c) { return g.cells.indexOf(c) >= 0; }) &&
+            (!inner || s0.cells.length > inner.cells.length)) inner = s0;
+      });
+      var step = inner
+        ? { num: g.num, inner: inner, cells: g.cells.filter(function (c) { return inner.cells.indexOf(c) < 0; }), count: g.count - inner.count }
+        : { num: g.num, cells: g.cells, count: g.count };
+      steps.push(step);
+      shown.push({ cells: g.cells, count: g.count });
+      if (inner) shown.push({ cells: step.cells, count: step.count });
+    });
+    return steps;
+  }
+  function stepClass(i) {
+    if (!hintSteps) return '';
+    var cls = '', k = hintSteps.i, steps = hintSteps.steps;
+    for (var j = 0; j <= k; j++) {
+      var st = steps[j], old = j === k ? '' : ' hs-old', col = ' gc' + (j % 5);
+      if (st.num === i) cls = ' hn' + col + old;
+      else if (st.cells.indexOf(i) >= 0) cls = ' hg' + col + old;
+    }
+    return cls;
+  }
+  function drawSteps() {
+    var layer = $('hintLayer'), html = '', k = hintSteps.i;
+    layer.style.left = boardEl.offsetLeft + 'px'; layer.style.top = boardEl.offsetTop + 'px';
+    hintSteps.steps.slice(0, k + 1).forEach(function (st, j) {
+      var x = Infinity, y = Infinity;
+      st.cells.forEach(function (c) { var e = cellEls[c]; if (e) { x = Math.min(x, e.offsetLeft); y = Math.min(y, e.offsetTop); } });
+      if (x === Infinity) return;
+      html += '<b class="hbadge gc' + (j % 5) + (j === k ? '' : ' old') + '" style="left:' + x + 'px;top:' + y + 'px">' + st.count + '</b>';
+    });
+    layer.innerHTML = html;
+    var dots = '';
+    for (var j = 0; j <= hintSteps.steps.length; j++) dots += '<i class="' + (j <= k ? 'on gc' + (j % 5) : '') + '"></i>';
+    $('hintDots').innerHTML = dots;
+    $('hintDots').classList.remove('hidden');
+  }
+  function nextStep() {
+    if (hintSteps.i < hintSteps.steps.length - 1) {
+      hintSteps.i++;
+      render(); drawSteps();
+      scrollIntoView(hintSteps.steps[hintSteps.i].num);
+      return;
+    }
+    var fin = hintSteps.final;
+    clearSteps();
+    fin();
+  }
+
   function clearHint(noRender) {
+    clearSteps();
     if (!hintState) return;
     var old = hintState;
     hintState = null;
@@ -641,6 +715,7 @@
 
   function hint() {
     if (!game) return;
+    if (hintSteps) { nextStep(); return; }
     if (game.status === 'generating') { toast('Still building the board…'); return; }
     if (game.status === 'won' || game.status === 'lost' || game.status === 'failed') { toast('Start a new game first.'); return; }
     if (game.status === 'ready' && !game.revealed) {
@@ -668,8 +743,6 @@
     }
     var best = pickDeduction(d.list);
     markAssisted();
-    // Flag the mines it proves, like minesweeper.online does (not in no-flag mode).
-    if (!game.nf) best.mines.forEach(function (c) { if (game.cells[c] === 0) { game.cells[c] = 2; game.flags++; } });
     // Show only the numbers the deduction really needs.
     var reasons = MS.minimizeReasons(game.w, game.h, state, best);
     if (reasons.length > 10) {
@@ -678,9 +751,19 @@
       var filtered = reasons.filter(function (r) { return near.has(r); });
       if (filtered.length) reasons = filtered;
     }
-    showHint({ safe: best.safe, mines: best.mines, reasons: reasons });
-    renderPanel();
-    saveGame();
+    function finish() {
+      // Flag the mines it proves, like minesweeper.online does (not in no-flag mode).
+      if (!game.nf) best.mines.forEach(function (c) { if (game.cells[c] === 0) { game.cells[c] = 2; game.flags++; } });
+      showHint({ safe: best.safe, mines: best.mines, reasons: reasons });
+      renderPanel();
+      saveGame();
+    }
+    var steps = d.level >= 2 && reasons.length > 1 ? buildSteps(state, reasons) : [];
+    if (steps.length < 2) { finish(); return; }
+    clearHint();
+    hintSteps = { steps: steps, i: 0, final: finish };
+    render(); drawSteps();
+    scrollIntoView(steps[0].num);
   }
 
   // Pick the deduction closest to the player's last move.
