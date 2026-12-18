@@ -402,7 +402,7 @@
     if (document.hidden) {
       if (game.status === 'playing') { stopClock(); game.paused = true; }
       saveGame();
-    } else if (game.paused && game.status === 'playing') {
+    } else if (game.paused && game.status === 'playing' && !homeOpen()) {
       game.paused = false;
       startClock();
     }
@@ -1080,6 +1080,7 @@
     saveSettings();
     closeModals();
     newGame();
+    hideHome();
   });
 
   /* ================= stats ================= */
@@ -1266,11 +1267,77 @@
     return true;
   }
 
+  /* ================= start screen ================= */
+
+  var homeEl = $('home'), pickMode = 'ng', pickDiff = 'medium';
+  function homeOpen() { return !homeEl.classList.contains('hidden'); }
+  function showHome() {
+    closeModals();
+    hideResult();
+    if (game && game.status === 'playing' && !game.paused) { stopClock(); game.paused = true; saveGame(); }
+    var going = game && game.status === 'playing';
+    $('homeContinue').classList.toggle('hidden', !going);
+    if (going) {
+      $('homeContSub').textContent = (game.diff === 'custom' ? 'Custom' : DIFFS[game.diff].label) + ' · ' +
+        MODE_LABEL[game.mode] + (game.nf ? ' · No flags' : '') + ' · ' + fmtClock(Math.floor(elapsed() / 1000));
+    }
+    // The mode played last is the highlighted one.
+    $('homeStd').classList.toggle('primary', settings.mode === 'standard');
+    $('homeNg').classList.toggle('primary', settings.mode === 'ng');
+    $('homeMain').classList.remove('hidden');
+    $('homePick').classList.add('hidden');
+    homeEl.classList.remove('hidden');
+  }
+  function hideHome() { homeEl.classList.add('hidden'); }
+  function showPick(mode) {
+    pickMode = mode;
+    pickDiff = settings.diff;
+    $('pickTitle').textContent = MODE_LABEL[mode].toUpperCase();
+    $('pickTag').textContent = mode === 'ng' ? 'Every board can be solved with logic.' : 'Random boards. Sometimes you have to guess.';
+    var c = settings.custom;
+    $('homeCustomSub').textContent = c.w + ' × ' + c.h + ' · ' + c.m + ' mines' + (mode === 'ng' ? ' · ' + DIFFS[DIFF_ORDER[c.logic - 1]].label + ' logic' : '');
+    syncPick();
+    $('homeMain').classList.add('hidden');
+    $('homePick').classList.remove('hidden');
+  }
+  function syncPick() {
+    document.querySelectorAll('#homeDiffs button').forEach(function (b) { b.classList.toggle('on', b.dataset.diff === pickDiff); });
+    $('homeCustom').style.borderColor = pickDiff === 'custom' ? 'var(--h-accent)' : '';
+    $('homePlayLabel').textContent = 'Play ' + (pickDiff === 'custom' ? 'Custom' : DIFFS[pickDiff].label);
+    $('homePlaySub').textContent = MODE_LABEL[pickMode] + (settings.noFlag ? ' · No flags on' : '');
+  }
+  $('homeContinue').addEventListener('click', function () {
+    hideHome();
+    if (game && game.paused && game.status === 'playing') { game.paused = false; startClock(); }
+    centerOn(game.last >= 0 ? game.last : game.start);
+  });
+  $('homeStd').addEventListener('click', function () { showPick('standard'); });
+  $('homeNg').addEventListener('click', function () { showPick('ng'); });
+  $('homeBack').addEventListener('click', function () { $('homePick').classList.add('hidden'); $('homeMain').classList.remove('hidden'); });
+  document.querySelectorAll('#homeDiffs button').forEach(function (b) {
+    b.addEventListener('click', function () { pickDiff = b.dataset.diff; syncPick(); });
+  });
+  $('homeCustom').addEventListener('click', function () {
+    settings.mode = pickMode; saveSettings();
+    openCustom();
+  });
+  $('homePlay').addEventListener('click', function () {
+    if (pickDiff === 'custom') { settings.mode = pickMode; saveSettings(); openCustom(); return; }
+    settings.mode = pickMode; settings.diff = pickDiff; saveSettings();
+    newGame();
+    hideHome();
+  });
+  $('homeStats').addEventListener('click', function () { $('profileBtn').click(); });
+  $('homeSettings').addEventListener('click', function () { $('settingsBtn').click(); });
+  $('homeHelp').addEventListener('click', function () { $('helpBtn').click(); });
+  $('homeBtn').addEventListener('click', showHome);
+
   /* ================= boot ================= */
 
   applyTheme();
   syncSettingsForm();
   if (!restoreGame()) newGame();
+  showHome();
 
   // Warm the cache for the current no-guess setting so the next board is instant.
   setTimeout(function () {
@@ -1295,5 +1362,5 @@
   }
 
   // Expose for debugging/tests.
-  window.__ms = { get game() { return game; }, newGame: newGame, hint: hint, settings: settings, reveal: reveal, flag: flag, chord: chord };
+  window.__ms = { showHome: showHome, hideHome: hideHome, get game() { return game; }, newGame: newGame, hint: hint, settings: settings, reveal: reveal, flag: flag, chord: chord };
 })();
