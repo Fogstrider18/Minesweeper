@@ -29,60 +29,59 @@
 </head>
 <body>
   <div id="app">
-    <header class="top">
-      <div class="seg" id="modeSeg" role="tablist" aria-label="Mode">
-        <button data-mode="standard">Standard</button>
-        <button data-mode="ng">No guess</button>
-      </div>
-      <div class="top-actions">
-        <button class="icon-btn nf-btn" id="nfBtn" aria-label="No flags" aria-pressed="false" title="No flags">
-          <svg viewBox="0 0 24 24"><path d="M7 21V4"/><path d="M7.5 4.5h10.5l-2.6 4 2.6 4H7.5z"/><path class="slash" d="M3.5 3.5l17 17"/></svg>
-        </button>
-        <button class="icon-btn" id="profileBtn" aria-label="Profile and stats" title="Profile">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
-        </button>
-        <button class="icon-btn" id="settingsBtn" aria-label="Settings" title="Settings">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
-        </button>
-      </div>
-    </header>
-    <nav class="diffs" id="diffBar" aria-label="Difficulty">
-      <button data-diff="easy">Easy</button>
-      <button data-diff="medium">Medium</button>
-      <button data-diff="hard">Hard</button>
-      <button data-diff="evil">Evil</button>
-      <button data-diff="custom">Custom</button>
-    </nav>
+    <div class="panel" id="panel">
+      <div class="counter" id="mineCounter" aria-label="Mines left"></div>
+      <button class="face" id="faceBtn" aria-label="New game"></button>
+      <div class="counter" id="timer" aria-label="Time"></div>
+    </div>
 
-    <main class="stage">
-      <div class="frame" id="frame">
-        <div class="panel" id="panel">
-          <div class="counter" id="mineCounter" aria-label="Mines left"></div>
-          <button class="face" id="faceBtn" aria-label="New game"></button>
-          <div class="counter" id="timer" aria-label="Time"></div>
-        </div>
-        <div class="viewport" id="viewport">
-          <div class="board-wrap" id="boardWrap">
-            <div class="board" id="board"></div>
-          </div>
-          <div class="overlay hidden" id="overlay"><div class="spinner"></div><span id="overlayText">Building a no-guess board…</span></div>
+    <main class="stage" id="frame">
+      <div class="viewport" id="viewport">
+        <div class="board-wrap" id="boardWrap">
+          <div class="board" id="board"></div>
         </div>
       </div>
+      <div class="edge e-left" id="edgeL"></div><div class="edge e-right" id="edgeR"></div>
+      <div class="edge e-up" id="edgeU"></div><div class="edge e-down" id="edgeD"></div>
+      <div class="overlay hidden" id="overlay"><div class="spinner"></div><span id="overlayText">Building a no-guess board…</span></div>
     </main>
 
-    <footer class="bottom">
-      <div class="bottom-left">
-        <button class="tool" id="toggleBtn" aria-label="Tap action" title="Tap action"></button>
-        <button class="tool" id="zoomOut" aria-label="Zoom out">−</button>
-        <button class="tool" id="zoomIn" aria-label="Zoom in">+</button>
-        <button class="tool" id="zoomFit" aria-label="Fit board to screen" title="Fit to screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
-      </div>
-      <div class="status" id="status"></div>
-      <button class="hint-btn" id="hintBtn" aria-label="Hint" title="Hint">
-        <svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>
-        <span>Hint</span>
+    <footer class="bar">
+      <button class="bar-btn game-btn" id="gameBtn" aria-label="Mode and difficulty">
+        <b id="gameLabel">Easy</b><small id="gameSub">Standard</small>
       </button>
+      <button class="bar-btn nf-btn" id="nfBtn" aria-label="No flags" aria-pressed="false" title="No flags">
+        <svg viewBox="0 0 24 24"><path d="M7 21V4"/><path d="M7.5 4.5h10.5l-2.6 4 2.6 4H7.5z"/><path class="slash" d="M3.5 3.5l17 17"/></svg>
+      </button>
+      <button class="bar-btn" id="toggleBtn" aria-label="Tap action" title="Tap action"></button>
+      <button class="bar-btn hint-btn" id="hintBtn" aria-label="Hint" title="Hint">
+        <svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg>
+        <i class="dot" id="assistDot"></i>
+      </button>
+      <button class="bar-btn" id="profileBtn" aria-label="Profile and stats" title="Profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></button>
+      <button class="bar-btn" id="settingsBtn" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     </footer>
+  </div>
+
+  <!-- Game: mode and difficulty -->
+  <div class="modal hidden" id="gameModal" role="dialog" aria-modal="true" aria-labelledby="gameTitle">
+    <div class="sheet">
+      <div class="sheet-head"><h2 id="gameTitle">New game</h2><button class="close" data-close>Done</button></div>
+      <div class="sheet-body">
+        <div class="seg wide" id="modeSeg" role="tablist" aria-label="Mode">
+          <button data-mode="standard">Standard</button>
+          <button data-mode="ng">No guess</button>
+        </div>
+        <div class="diff-list" id="diffBar" aria-label="Difficulty">
+          <button data-diff="easy"><b>Easy</b><span>9 × 9 · 10 mines</span></button>
+          <button data-diff="medium"><b>Medium</b><span>16 × 16 · 40 mines</span></button>
+          <button data-diff="hard"><b>Hard</b><span>30 × 16 · 99 mines</span></button>
+          <button data-diff="evil"><b>Evil</b><span>30 × 20 · 130 mines</span></button>
+          <button data-diff="custom"><b>Custom</b><span id="customDesc">Your own size</span></button>
+        </div>
+        <p class="help" id="gameStatus"></p>
+      </div>
+    </div>
   </div>
 
   <!-- Settings -->
@@ -98,7 +97,7 @@
           <div class="seg small" id="styleSeg"><button data-v="classic">Classic</button><button data-v="modern">Modern</button></div>
         </div>
         <div class="row col"><label for="cellSize">Cell size <output id="cellSizeOut"></output></label>
-          <button class="mini" id="cellAuto">Auto</button>
+          <button class="mini" id="cellAuto">Auto fit</button>
           <input type="range" id="cellSize" min="16" max="56" step="1">
         </div>
         <h3>Controls</h3>
@@ -113,10 +112,9 @@
         <div class="row col"><label for="longPress">Long press duration <output id="longPressOut"></output></label>
           <input type="range" id="longPress" min="100" max="1000" step="10">
         </div>
-        <div class="row"><label for="vibrate">Vibrate on flag</label><input type="checkbox" id="vibrate" class="switch"></div>
         <div class="row"><label for="noFlag">No-flag mode</label><input type="checkbox" id="noFlag" class="switch"></div>
         <p class="help">Also the crossed-out flag button at the top. With no flags you clear the board by opening safe cells only, in Standard or No guess, and those games keep their own stats and best times. Hints mark proven mines in red instead of flagging them.</p>
-        <p class="help">Tap a number whose mines are all flagged to chord (open all its other neighbours). On a computer, left click opens, right click flags, and clicking a number chords. Drag to move around boards larger than the screen, and pinch to zoom.</p>
+        <p class="help">Tap a number whose mines are all flagged to chord (open all its other neighbours). On a computer, left click opens, right click flags, and clicking a number chords. Drag to move around boards larger than the screen, and pinch to zoom. Red arrows at the edges show there is more board that way.</p>
         <h3>About</h3>
         <p class="help">Works offline once loaded. On iPhone, tap Share then “Add to Home Screen” to install it like an app.</p>
       </div>
@@ -182,8 +180,6 @@
   </div>
 
   <div class="toast hidden" id="toast"></div>
-  <!-- iOS haptics: clicking this hidden switch's label makes the iPhone tap -->
-  <label id="hapticLabel" class="haptic" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
   <script src="js/solver.js"></script>
   <script src="js/generator.js"></script>
