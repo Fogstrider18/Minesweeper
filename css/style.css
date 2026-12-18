@@ -438,9 +438,17 @@ table.stats small { display: block; color: var(--muted); font-size: 11px; white-
 .home-back { align-self: flex-start; margin-top: 18px; padding: 6px 0; border: 0; background: none; color: var(--h-muted); font: inherit; font-size: 15px; }
 .home-label { margin: 0 2px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--h-muted); }
 .home-diffs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.home-diffs button { text-align: left; padding: 14px; border-radius: 14px; border: 1px solid var(--h-line); background: var(--h-card); color: var(--h-text); font: inherit; }
+.home-diffs button { display: flex; flex-direction: column; justify-content: flex-start; text-align: left; padding: 14px; border-radius: 14px; border: 1px solid var(--h-line); background: var(--h-card); color: var(--h-text); font: inherit; }
 .home-diffs button.on { border-color: var(--h-accent); box-shadow: inset 0 0 0 1px var(--h-accent); }
 .home-diffs b { display: block; font-size: 15px; font-weight: 600; }
 .home-diffs span { display: block; font-size: 12px; color: var(--h-muted); margin-top: 2px; }
 #homePick .home-actions .primary { margin-top: 8px; }
+.home-card > div:first-child { flex: 1; min-width: 0; }
+.home-best { margin: 0 14px 0 8px; text-align: right; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--h-word); white-space: nowrap; }
+.home-best:empty { display: none; }
+.home-best small { display: block; margin-bottom: 2px; font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--h-muted); }
+.home-card.primary .home-best { color: var(--h-accent-text); }
+.home-card.primary .home-best small { color: var(--h-accent-muted); }
+.home-diffs .best { display: block; margin-top: 6px; font-style: normal; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--h-word); }
+.home-diffs .best:empty { display: none; }
 @media (max-height: 700px) { .home-logo { width: 88px; height: 88px; border-radius: 22px; } .home-mine { width: 64px; height: 64px; } .home-word { margin-top: 20px; } .home-dock { margin-top: 24px; } }
