@@ -1,5 +1,11 @@
-/* Offline support: cache the whole app, serve from cache, refresh in the background. */
-var CACHE = 'minesweeper-v6';
+/*
+ * Offline support.
+ * Network first: when online you always get the latest version straight from
+ * the server (bypassing the browser's HTTP cache), and the copy is saved.
+ * When offline, the saved copy is used.
+ */
+var VERSION = '7';
+var CACHE = 'minesweeper-v' + VERSION;
 var ASSETS = [
   './', 'index.html', 'css/style.css',
   'js/solver.js', 'js/generator.js', 'js/app.js', 'js/worker.js',
@@ -8,7 +14,9 @@ var ASSETS = [
 ];
 
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(ASSETS); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(CACHE).then(function (c) {
+    return c.addAll(ASSETS.map(function (u) { return new Request(u, { cache: 'reload' }); }));
+  }).then(function () { return self.skipWaiting(); }));
 });
 
 self.addEventListener('activate', function (e) {
@@ -18,14 +26,19 @@ self.addEventListener('activate', function (e) {
 });
 
 self.addEventListener('fetch', function (e) {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
-  e.respondWith(caches.open(CACHE).then(function (cache) {
-    return cache.match(e.request, { ignoreSearch: true }).then(function (hit) {
-      var net = fetch(e.request).then(function (res) {
-        if (res && res.ok) cache.put(e.request, res.clone());
-        return res;
-      }).catch(function () { return hit; });
-      return hit || net;
-    });
-  }));
+  var req = e.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  e.respondWith(
+    fetch(req, { cache: 'no-cache' }).then(function (res) {
+      if (res && res.ok) {
+        var copy = res.clone();
+        caches.open(CACHE).then(function (c) { c.put(req, copy); });
+      }
+      return res;
+    }).catch(function () {
+      return caches.match(req, { ignoreSearch: true }).then(function (hit) {
+        return hit || (req.mode === 'navigate' ? caches.match('index.html') : undefined);
+      });
+    })
+  );
 });
