@@ -115,8 +115,22 @@
         <div class="row"><label for="noFlag">No-flag mode</label><input type="checkbox" id="noFlag" class="switch"></div>
         <p class="help">Also the crossed-out flag button at the top. With no flags you clear the board by opening safe cells only, in Standard or No guess, and those games keep their own stats and best times. Hints mark proven mines in red instead of flagging them.</p>
         <p class="help">Tap a number whose mines are all flagged to chord (open all its other neighbours). On a computer, left click opens, right click flags, and clicking a number chords. Drag to move around boards larger than the screen, and pinch to zoom. Red arrows at the edges show there is more board that way.</p>
+        <h3>Help</h3>
+        <button class="row-btn" id="helpBtn"><span>Stats and patterns guide</span><span class="chev">›</span></button>
         <h3>About</h3>
-        <p class="help">Works offline once loaded. On iPhone, tap Share then “Add to Home Screen” to install it like an app. Version <span id="appVersion">7</span>. New versions load automatically when you're online.</p>
+        <p class="help">Works offline once loaded. On iPhone, tap Share then “Add to Home Screen” to install it like an app. Version <span id="appVersion">8</span>. New versions load automatically when you're online.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Help -->
+  <div class="modal hidden" id="helpModal" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <div class="sheet">
+      <div class="sheet-head"><h2 id="helpTitle">Help</h2><button class="close" data-close>Done</button></div>
+      <div class="sheet-body">
+        <div class="seg wide" id="helpSeg"><button data-v="stats">Stats</button><button data-v="patterns">Patterns</button></div>
+        <div id="helpStats"></div>
+        <div id="helpPatterns" class="hidden"></div>
       </div>
     </div>
   </div>
@@ -186,6 +200,7 @@
 
   <script src="js/solver.js"></script>
   <script src="js/generator.js"></script>
+  <script src="js/help.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

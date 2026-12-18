@@ -955,6 +955,51 @@
   $('nfBtn').addEventListener('click', function () { setNoFlag(!settings.noFlag); });
   $('settingsBtn').addEventListener('click', function () { syncSettingsForm(); openModal('settingsModal'); });
 
+  /* ---------- help ---------- */
+  function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+  function miniBoard(rows) {
+    var w = rows[0].length, html = '<div class="board mini" style="--cols:' + w + ';--cs:30px;--font:19px">';
+    rows.forEach(function (row) {
+      for (var x = 0; x < row.length; x++) {
+        var ch = row[x], cls = 'c', txt = '';
+        if (ch === '#') cls += '';
+        else if (ch === 's') cls += ' hs';
+        else if (ch === 'm') cls += ' f hs';
+        else if (ch === '*') cls += ' f';
+        else if (ch === '.') cls += ' r';
+        else if (/[1-8]/.test(ch)) { cls += ' r n' + ch; txt = ch; }
+        else if (/[A-H]/.test(ch)) { var n = ch.charCodeAt(0) - 64; cls += ' r hr n' + n; txt = String(n); }
+        html += '<div class="' + cls + '">' + txt + '</div>';
+      }
+    });
+    return html + '</div>';
+  }
+  function renderHelp() {
+    $('helpStats').innerHTML = '<dl class="help-list">' + MS.HELP_STATS.map(function (d) {
+      return '<dt>' + esc(d[0]) + '</dt><dd>' + esc(d[1]) + '</dd>';
+    }).join('') + '</dl>';
+    $('helpPatterns').innerHTML =
+      '<p class="help legend"><span class="sw hr"></span>numbers to look at <span class="sw hs"></span>safe <span class="sw hs f"></span>mine</p>' +
+      MS.HELP_PATTERNS.map(function (p) {
+        if (p.group) return '<h3 class="pgroup">' + esc(p.group) + '</h3>';
+        return '<div class="pattern">' + (p.rows ? miniBoard(p.rows) : '') +
+          '<div class="pattern-text"><b>' + esc(p.name) + '</b>' +
+          '<p>' + esc(p.text) + '</p></div></div>';
+      }).join('') +
+      '<p class="help">Hints use the same colours. Harder no-guess boards need more of the later patterns. Evil always needs at least one end-of-game step.</p>';
+  }
+  function helpTab(v) {
+    segSync('helpSeg', v);
+    $('helpStats').classList.toggle('hidden', v !== 'stats');
+    $('helpPatterns').classList.toggle('hidden', v !== 'patterns');
+  }
+  document.querySelectorAll('#helpSeg button').forEach(function (b) {
+    b.addEventListener('click', function () { helpTab(b.dataset.v); });
+  });
+  $('helpBtn').addEventListener('click', function () {
+    renderHelp(); helpTab('stats'); closeModals(); openModal('helpModal');
+  });
+
   /* ---------- custom ---------- */
   function openCustom() {
     var c = settings.custom;
