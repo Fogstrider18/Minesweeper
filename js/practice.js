@@ -57,14 +57,25 @@
   }
 
   // A puzzle: {state, nums, mines, rounds:[{level, safe:[...], mines:[...]}]}
-  function generate(cat) {
-    var spec = CATS[cat];
-    for (var tries = 0; tries < 400; tries++) {
+  // Does any deduction here lean on a number that already touches a flag?
+  // Then you have to subtract the flag before the pattern shows.
+  function needsReduction(state, d) {
+    var nb = MS.neighbors(W, H);
+    return d.list.some(function (ded) {
+      return MS.minimizeReasons(W, H, state, ded).some(function (c) {
+        return nb[c].some(function (j) { return state[j] === MINE; });
+      });
+    });
+  }
+  function generate(cat, hard) {
+    var spec = CATS[cat], want = hard ? (spec.steps ? 4 : 2) : (spec.steps || 1);
+    var t0 = Date.now();
+    for (var tries = 0; tries < 2000 && Date.now() - t0 < 2500; tries++) {
       var b = makeBoard(), state = b.state, snaps = [];
       for (var guard = 0; guard < 60; guard++) {
         var d = lowest(state);
         if (!d) break;
-        snaps.push({ state: Int16Array.from(state), level: d.level });
+        snaps.push({ state: Int16Array.from(state), level: d.level, d: d });
         var lim = d.level >= 3 ? 1 : d.list.length;
         var part = d.list.slice(0, lim);
         apply(state, b.nums, union(part, 'safe'), union(part, 'mines'));
@@ -73,25 +84,50 @@
       for (var k = 0; k < snaps.length; k++) {
         var s = snaps[k].state;
         if (hiddenLeft(s) < 12) continue;
-        if (spec.level && snaps[k].level === spec.level) picks.push(k);
-        if (!spec.level && snaps[k].level >= 2) picks.push(k);
+        var lv = snaps[k].level;
+        if (spec.level ? lv !== spec.level : lv < 2) continue;
+        if (hard && !needsReduction(s, snaps[k].d)) continue;
+        picks.push(k);
       }
       if (!picks.length) continue;
       var at = picks[Math.random() * picks.length | 0];
-      var puzzle = { cat: cat, nums: b.nums, mines: b.mines, state: Int16Array.from(snaps[at].state), rounds: [] };
-      var st = Int16Array.from(puzzle.state), want = spec.steps || 1, hard = 0;
-      for (var r = 0; r < want; r++) {
+      var puzzle = { cat: cat, hard: !!hard, nums: b.nums, mines: b.mines, state: Int16Array.from(snaps[at].state), rounds: [] };
+      var st = Int16Array.from(puzzle.state), nHard = 0;
+      for (var r = 0, guard2 = 0; r < want && guard2 < 20; guard2++) {
         var dd = lowest(st);
         if (!dd) break;
         var safe = union(dd.list, 'safe'), mn = union(dd.list, 'mines');
-        if (!safe.length) { apply(st, b.nums, [], mn); r--; if (hiddenLeft(st) < 4) break; continue; }
-        if (dd.level >= 2) hard++;
+        if (!safe.length) { apply(st, b.nums, [], mn); if (hiddenLeft(st) < 4) break; continue; }
+        if (dd.level >= 2) nHard++;
         puzzle.rounds.push({ level: dd.level, safe: safe, mines: mn, list: dd.list });
         apply(st, b.nums, safe, mn);
+        r++;
       }
       if (puzzle.rounds.length < want) continue;
-      if (!spec.level && hard < 2) continue;
+      if (!spec.level && nHard < (hard ? 3 : 2)) continue;
+      if (hard && spec.level && nHard < want) continue;
       return puzzle;
+    }
+    return null;
+  }
+
+  // End of game: the mines-left counter is part of the logic (solver level 4).
+  function generateEndgame(pat) {
+    var t0 = Date.now();
+    for (var tries = 0; tries < 3000 && Date.now() - t0 < 2500; tries++) {
+      var b = makeBoard(), state = b.state;
+      for (var guard = 0; guard < 80; guard++) {
+        var d = MS.deduce(W, H, state, M, 4);
+        if (!d || !d.level) break;
+        if (d.level === 4) {
+          var safe = union(d.list, 'safe').filter(function (c) { return state[c] === UNKNOWN; }), mn = union(d.list, 'mines');
+          if (!safe.length) break;
+          return { cat: 'pattern', name: pat.name, endgame: true, nums: b.nums, mines: b.mines, state: Int16Array.from(state),
+            rounds: [{ level: 4, safe: safe, mines: mn, list: d.list }] };
+        }
+        var part = d.list.slice(0, d.level >= 3 ? 1 : d.list.length);
+        apply(state, b.nums, union(part, 'safe'), union(part, 'mines'));
+      }
     }
     return null;
   }
@@ -145,8 +181,10 @@
     });
     return hits;
   }
-  function generatePattern(pat) {
+  function generatePattern(pat, hard) {
+    if (pat.left != null) return generateEndgame(pat);
     var vs = variants(pat.rows);
+    if (hard) return buildAround(pat, vs, true) || buildAround(pat, vs, 'chain');
     var t0 = Date.now();
     for (var tries = 0; tries < 20000 && Date.now() - t0 < 300; tries++) {
       var b = makeBoard(), state = b.state;
@@ -169,9 +207,10 @@
 
   // Rare patterns: lay the pattern down first, then fill the rest of a real
   // board around it so every number on screen is true.
-  function buildAround(pat, vs) {
+  function buildAround(pat, vs, hard) {
     var nb = MS.neighbors(W, H), n = W * H;
-    for (var tries = 0; tries < 3000; tries++) {
+    var t0 = Date.now();
+    for (var tries = 0; tries < 20000 && Date.now() - t0 < 1500; tries++) {
       var v = vs[Math.random() * vs.length | 0], ph = v.length, pw = v[0].length;
       if (ph > H || pw > W) continue;
       var oy = Math.random() * (H - ph + 1) | 0, ox = Math.random() * (W - pw + 1) | 0;
@@ -193,6 +232,20 @@
         okKeys = keys.every(function (k) { var c = 0; nb[k[0]].forEach(function (j) { c += mines[j]; }); return c === k[1]; });
       }
       if (!okKeys) continue;
+      // Hard: put a flag or two next to the key numbers, so the pattern only
+      // shows once you subtract them.
+      var flagged = [];
+      if (hard === true) {
+        var cand = open.filter(function (i) {
+          var y0 = (i / W | 0) - oy, x0 = i % W - ox, inT = y0 >= 0 && x0 >= 0 && y0 < ph && x0 < pw;
+          if (inT && v[y0][x0] !== '.') return false;
+          return keys.some(function (k) { return nb[k[0]].indexOf(i) >= 0; });
+        });
+        if (!cand.length) continue;
+        cand.sort(function () { return Math.random() - .5; });
+        flagged = cand.slice(0, 1 + (Math.random() < .5 ? 1 : 0));
+        flagged.forEach(function (i) { mines[i] = 1; fixed[i] = 1; open.splice(open.indexOf(i), 1); });
+      }
       var placed = 0; for (q = 0; q < n; q++) placed += mines[q];
       var rest = []; for (q = 0; q < n; q++) if (fixed[q] === -1 && free.indexOf(q) < 0) rest.push(q);
       while (placed < M && rest.length) { var r = rest.splice(Math.random() * rest.length | 0, 1)[0]; mines[r] = 1; placed++; }
@@ -201,6 +254,7 @@
       var protect = new Set(safe.concat(mset, free));
       open.forEach(function (i) { state[i] = nums[i]; });
       for (q = 0; q < n; q++) if (fixed[q] === 1 && mset.indexOf(q) < 0) state[q] = MINE;
+      flagged.forEach(function (i) { state[i] = MINE; });
       // open up the board around it the way a game would, without giving the answer away
       var bad = false, zeros = open.filter(function (i) { return nums[i] === 0; });
       var extra = rest.filter(function (i) { return !mines[i] && nums[i] === 0; });
@@ -218,8 +272,17 @@
       if (bad || hiddenLeft(state) < 10) continue;
       var pr = proven(state);
       if (!safe.every(function (c) { return pr.safe.indexOf(c) >= 0; }) || !mset.every(function (c) { return pr.mines.indexOf(c) >= 0; })) continue;
-      return { cat: 'pattern', name: pat.name, nums: nums, mines: mines, state: state,
-        rounds: [{ level: 0, safe: safe, mines: mset, flagMines: !safe.length, list: [{ safe: safe, mines: mset, reasons: keys.map(function (k) { return k[0]; }), fixed: true }] }] };
+      var rounds = [{ level: 0, safe: safe, mines: mset, flagMines: !safe.length, list: [{ safe: safe, mines: mset, reasons: keys.map(function (k) { return k[0]; }), fixed: true }] }];
+      if (hard) {
+        // ...and chain it: what the pattern opens must lead to another deduction
+        var st2 = Int16Array.from(state); apply(st2, nums, safe, mset);
+        var d2 = lowest(st2);
+        if (!d2 || d2.level < 2) continue;
+        var s2 = union(d2.list, 'safe').filter(function (c) { return st2[c] === UNKNOWN; });
+        if (!s2.length) continue;
+        rounds.push({ level: d2.level, safe: s2, mines: union(d2.list, 'mines'), list: d2.list });
+      }
+      return { cat: 'pattern', name: pat.name, hard: !!hard, nums: nums, mines: mines, state: state, rounds: rounds };
     }
     return null;
   }
@@ -240,11 +303,13 @@
   }
 
   function renderMenu() {
-    var s = loadStats();
+    var s = loadStats(), sfx = s.hard ? ':hard' : '';
     ORDER.forEach(function (k) {
-      $('prCat-' + k).querySelector('.home-best').innerHTML = statLine(s[k]);
+      $('prCat-' + k).querySelector('.home-best').innerHTML = statLine(s[k + sfx]);
     });
-    $('prRunBest').textContent = s.runBest ? 'Best ' + s.runBest : '60 seconds, mixed';
+    var rb = s['runBest' + sfx];
+    $('prRunBest').textContent = rb ? 'Best ' + rb : '60 seconds, mixed';
+    $('prHard').checked = !!s.hard;
     showView('prMenu');
   }
   function showView(id) {
@@ -259,12 +324,12 @@
 
   var patNow = null;
   function startPuzzle(cat) {
-    var p = cat === 'pattern' ? generatePattern(patNow) : generate(cat);
-    if (!p) { if (cat === 'pattern') { close(); return; } startPuzzle(cat); return; }
+    var hard = isHard();
+    var p = cat === 'pattern' ? generatePattern(patNow, hard) : (generate(cat, hard) || generate(cat, false));
+    if (!p) { close(); return; }
     cur = { p: p, cat: cat, t0: Date.now(), round: 0, found: new Set(), wrong: -1, done: false, flags: new Set() };
-    $('prTitle').textContent = run ? 'Timed run' : cat === 'pattern' ? p.name : CATS[cat].label;
-    $('prTask').textContent = cat !== 'pattern' ? 'Tap every cell the numbers prove safe.'
-      : p.rounds[0].flagMines ? 'Find the ' + p.name + ' and hold to flag its mines.' : 'Find the ' + p.name + ' and tap the cells it proves safe.';
+    $('prTitle').textContent = (run ? 'Timed run' : cat === 'pattern' ? p.name : CATS[cat].label) + (p.hard ? ' · Hard' : '');
+    $('prTask').textContent = taskText();
     $('prFeedback').className = 'pr-feedback hidden';
     $('prFoot').classList.remove('hidden');
     $('prQuit').textContent = cat === 'pattern' ? '‹ Help' : '‹ Drills';
@@ -277,6 +342,14 @@
   var onExit = null;
   function openPattern(pat, exit) { patNow = pat; onExit = exit || null; run = null; el.classList.remove('hidden'); startPuzzle('pattern'); }
 
+  function isHard() { return !!loadStats().hard; }
+  function minesLeft() { var n = M; cur.p.state.forEach(function (v) { if (v === MINE) n--; }); return n; }
+  function taskText() {
+    var p = cur.p;
+    if (p.endgame) { var l = minesLeft(); return l + (l === 1 ? ' mine' : ' mines') + ' left. Tap every cell the numbers and the count prove safe.'; }
+    if (cur.cat !== 'pattern' || p.hard) return 'Tap every cell the numbers prove safe.';
+    return p.rounds[0].flagMines ? 'Find the ' + p.name + ' and hold to flag its mines.' : 'Find the ' + p.name + ' and tap the cells it proves safe.';
+  }
   function renderFoot() {
     var r = loadStats()[statKey()] || {}, items;
     if (run) items = [[run.score, 'Solved'], [run.miss, 'Misses'], [CATS[cur.cat].label, 'This one']];
@@ -324,12 +397,18 @@
     if (!cur || cur.done) return;
     var st = cur.p.state;
     if (st[i] !== UNKNOWN || cur.flags.has(i)) return;
-    var pr = proven(st);
-    if (pr.safe.indexOf(i) >= 0) {
+    var pr = proven(st), ok = pr.safe.indexOf(i) >= 0;
+    if (!ok && cur.p.endgame) {
+      var d4 = MS.deduce(W, H, st, M, 4);
+      ok = !!(d4 && d4.level === 4 && union(d4.list, 'safe').indexOf(i) >= 0);
+      if (!ok) ok = cur.p.rounds[cur.round] && cur.p.rounds[cur.round].safe.indexOf(i) >= 0;
+    }
+    if (ok) {
       MS.reveal(W, H, cur.p.nums, st, i);
       cur.found.add(i);
       advance();
       renderBoard(flash([i], 'ok'));
+      if (cur.p.endgame) $('prTask').textContent = taskText();
     } else miss(i);
   }
   function flag(i) {
@@ -356,7 +435,7 @@
     if (cur.round >= cur.p.rounds.length) solved();
   }
 
-  function statKey() { return cur.cat === 'pattern' ? 'pat:' + cur.p.name : cur.cat; }
+  function statKey() { return (cur.cat === 'pattern' ? 'pat:' + cur.p.name : run ? 'run' : cur.cat) + (cur.p.hard ? ':hard' : ''); }
   function record(ok, ms) {
     var s = loadStats(), key = statKey(), r = s[key] || (s[key] = { n: 0, ok: 0, t: 0 });
     r.n++; if (ok) { r.ok++; r.t += ms; r.streak = (r.streak || 0) + 1; } else r.streak = 0;
@@ -412,9 +491,9 @@
   }
   function endRun() {
     stopTimer();
-    var s = loadStats(), best = s.runBest || 0, r = run;
+    var s = loadStats(), rk = 'runBest' + (s.hard ? ':hard' : ''), best = s[rk] || 0, r = run;
     run = null;
-    if (r.score > best) { s.runBest = r.score; saveStats(s); }
+    if (r.score > best) { s[rk] = r.score; saveStats(s); }
     $('prScore').textContent = r.score;
     $('prScoreSub').textContent = r.score > best ? 'New best!' : 'Best ' + best;
     $('prScoreSub').classList.toggle('gold', r.score > best);
@@ -448,6 +527,7 @@
     // opened from the start screen: no help page to return to
     $('homePractice') && $('homePractice').addEventListener('click', function () { onExit = null; });
     $('prRun').addEventListener('click', startRun);
+    $('prHard').addEventListener('change', function (e) { var s = loadStats(); s.hard = e.target.checked; saveStats(s); renderMenu(); });
     $('prBack').addEventListener('click', close);
     $('prQuit').addEventListener('click', function () { stopTimer(); run = null; if (cur && cur.cat === 'pattern') close(); else renderMenu(); });
     $('prNext').addEventListener('click', function () { startPuzzle(cur.cat); });

@@ -1035,7 +1035,7 @@
       var dots = '';
       for (var i = 0; i <= p.lines.length; i++) dots += '<i></i>';
       html += '<div class="pcard slides"><h4>' + esc(p.name) + '</h4>' +
-        '<div class="pstage">' + miniBoard(p.rows) + '<div class="dots">' + dots + '</div></div>' + lines +
+        '<div class="pstage">' + (p.left != null ? '<div class="pleft">' + p.left + (p.left === 1 ? ' mine' : ' mines') + ' left</div>' : '') + miniBoard(p.rows) + '<div class="dots">' + dots + '</div></div>' + lines +
         (!/^(All hidden are mines|Number already satisfied)$/.test(p.name) ? '<button class="pr-try" data-pat="' + idx + '"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Practice this pattern</button>' : '') + '</div>';
     });
     html += '<p class="help">Hints use the same colours. Harder no-guess boards need more of the later patterns. Evil always needs at least one end-of-game step.</p>';
