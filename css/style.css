@@ -558,7 +558,11 @@ table.stats small { display: block; color: var(--muted); font-size: 11px; white-
 .c.hn.hf::before { inset: 0; border: 2px solid color-mix(in srgb, var(--gc) 40%, transparent); }
 /* cells shared with what we already know: stripes */
 .gk0 { --gc2: #3fa7ff; } .gk1 { --gc2: #c77dff; } .gk2 { --gc2: #ff9f43; } .gk3 { --gc2: #ff5d8f; } .gk4 { --gc2: #2ec4b6; }
-.c.hx::before { inset: 2px; background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--gc) 60%, transparent) 0 5px, color-mix(in srgb, var(--gc2) 60%, transparent) 5px 10px); }
+.c.hx::before { inset: 2px; background: radial-gradient(circle, #fff 0 3.5px, color-mix(in srgb, #fff 0%, transparent) 4.5px),
+  repeating-linear-gradient(135deg, var(--gc) 0 5px, var(--gc2) 5px 10px); opacity: .85; }
+.c.hxb::before { animation: hxPulse 1s ease-in-out infinite alternate; }
+@keyframes hxPulse { from { opacity: .6; } to { opacity: 1; } }
+.hint-arcs rect.solid { stroke-dasharray: none; stroke-width: 3; }
 .hint-arcs { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 .hint-arcs rect, .hint-arcs path { fill: none; stroke: var(--gc); stroke-width: 2.5; stroke-dasharray: 5 4; stroke-linecap: round; }
 .hint-arcs line { stroke: var(--gc); stroke-width: 2; }

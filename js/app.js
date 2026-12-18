@@ -627,7 +627,7 @@
     $('hintDots').classList.add('hidden');
     if (game) render();
   }
-  function buildSteps(state, reasons) {
+  function buildSteps(state, reasons, targets) {
     var nb = MS.neighbors(game.w, game.h), shown = [], steps = [];
     var groups = reasons.map(function (r) {
       var cells = nb[r].filter(function (c) { return state[c] === MS.UNKNOWN; });
@@ -649,11 +649,41 @@
       shown.push({ cells: g.cells, count: g.count });
       if (inner) shown.push({ cells: step.cells, count: step.count });
     });
+    var clash = findClash(steps, targets);
+    if (clash) steps.push(clash);
     return steps;
+  }
+  // The step that makes the answer click: two groups share some cells, the
+  // smaller count caps how many mines fit there, so the other group can't
+  // get all it needs from the shared cells.
+  function findClash(steps, targets) {
+    var best = null, bestScore = 0;
+    function minus(a, b) { return a.filter(function (c) { return b.indexOf(c) < 0; }); }
+    for (var j = 0; j < steps.length; j++) for (var l = 0; l < steps.length; l++) {
+      if (j === l) continue;
+      var X = steps[j], Y = steps[l];
+      var O = X.cells.filter(function (c) { return Y.cells.indexOf(c) >= 0; });
+      if (!O.length || O.length === X.cells.length) continue;
+      var max = Math.min(O.length, Y.count), rest = minus(X.cells, O);
+      if (X.count - max !== rest.length || X.count <= max) continue; // X's other cells must all be mines
+      var forced = rest.concat(minus(Y.cells, O));
+      var score = 1 + forced.filter(function (c) { return targets.indexOf(c) >= 0; }).length;
+      if (score > bestScore) { bestScore = score; best = { clash: true, xi: j, yi: l, x: X, y: Y, num: X.num, cells: O, max: max }; }
+    }
+    return best;
   }
   function stepClass(i) {
     if (!hintSteps) return '';
     var k = hintSteps.i, steps = hintSteps.steps, st = steps[k], col = ' gc' + (k % 5);
+    if (st.clash) {
+      var xc = ' gc' + (st.xi % 5), yc = ' gc' + (st.yi % 5);
+      if (st.cells.indexOf(i) >= 0) return ' hx hxb' + yc + ' gk' + (st.xi % 5);
+      if (st.x.num === i) return ' hn' + xc;
+      if (st.y.num === i) return ' hn' + yc;
+      if (st.x.cells.indexOf(i) >= 0) return ' hg' + xc;
+      if (st.y.cells.indexOf(i) >= 0) return ' hf' + yc;
+      return '';
+    }
     if (st.num === i) return ' hn' + col;
     // a cell shared with an earlier group: stripes in both colours
     if (st.cells.indexOf(i) >= 0) {
@@ -675,61 +705,70 @@
   // group (pieces that don't touch are joined by a dashed arc) and its mine
   // count in a pill beside the group, never on a cell.
   function drawSteps() {
-    var layer = $('hintLayer'), k = hintSteps.i, gw = game.w, steps = hintSteps.steps, st = steps[k], cls = 'gc' + (k % 5), svg = '';
+    var layer = $('hintLayer'), k = hintSteps.i, gw = game.w, steps = hintSteps.steps, st = steps[k];
     layer.style.left = boardEl.offsetLeft + 'px'; layer.style.top = boardEl.offsetTop + 'px';
+    var W = boardEl.offsetWidth, H = boardEl.offsetHeight, svg = '', badges = '', placed = [];
     function box(c) { var e = cellEls[c]; return e && { c: c, x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight }; }
-    var pts = st.cells.map(box).filter(Boolean);
-    var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    pts.forEach(function (p) {
-      svg += '<rect class="' + cls + '" x="' + (p.x + 2) + '" y="' + (p.y + 2) + '" width="' + (p.w - 4) + '" height="' + (p.h - 4) + '" rx="6"/>';
-      x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x + p.w); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y + p.h);
-    });
-    var apex = null;
-    for (var a = 1; a < pts.length; a++) {
-      var best = null, bd = Infinity;
-      for (var b0 = 0; b0 < a; b0++) {
-        var d = Math.max(Math.abs(pts[a].c % gw - pts[b0].c % gw), Math.abs((pts[a].c / gw | 0) - (pts[b0].c / gw | 0)));
-        if (d < bd) { bd = d; best = pts[b0]; }
+    var avoid = [];
+    for (var c = 0; c < game.w * game.h; c++) if ((game.cells[c] === 1 && game.nums[c] > 0) || game.cells[c] === 2) { var bx0 = box(c); if (bx0) avoid.push(bx0); }
+    function group(cells, cls, text, ins, num) {
+      var pts = cells.map(box).filter(Boolean), apex = null;
+      if (!pts.length) return;
+      var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      pts.forEach(function (p) {
+        svg += '<rect class="' + cls + '" x="' + (p.x + ins) + '" y="' + (p.y + ins) + '" width="' + (p.w - 2 * ins) + '" height="' + (p.h - 2 * ins) + '" rx="6"/>';
+        x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x + p.w); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y + p.h);
+      });
+      for (var a = 1; a < pts.length; a++) {
+        var best = null, bd = Infinity;
+        for (var b0 = 0; b0 < a; b0++) {
+          var d = Math.max(Math.abs(pts[a].c % gw - pts[b0].c % gw), Math.abs((pts[a].c / gw | 0) - (pts[b0].c / gw | 0)));
+          if (d < bd) { bd = d; best = pts[b0]; }
+        }
+        if (bd <= 1) continue;
+        var ax = pts[a].x + pts[a].w / 2, ay = pts[a].y + 3, bx = best.x + best.w / 2, by = best.y + 3;
+        var qy = Math.min(ay, by) - pts[a].h * .2;
+        svg += '<path class="' + cls + '" d="M' + ax + ' ' + ay + ' Q' + ((ax + bx) / 2) + ' ' + qy + ' ' + bx + ' ' + by + '"/>';
+        if (!apex) apex = [(ax + bx) / 2, (Math.min(ay, by) + qy) / 2 + (Math.max(ay, by) - Math.min(ay, by)) / 4];
       }
-      if (bd <= 1) continue;
-      var ax = pts[a].x + pts[a].w / 2, ay = pts[a].y + 3, bx = best.x + best.w / 2, by = best.y + 3;
-      var qy = Math.min(ay, by) - pts[a].h * .2;
-      svg += '<path class="' + cls + '" d="M' + ax + ' ' + ay + ' Q' + ((ax + bx) / 2) + ' ' + qy + ' ' + bx + ' ' + by + '"/>';
-      if (!apex) apex = [(ax + bx) / 2, (Math.min(ay, by) + qy) / 2 + (Math.max(ay, by) - Math.min(ay, by)) / 4];
+      // Try spots around the group and take the one that covers the fewest numbers.
+      var bw = 16 + text.length * 7, bh = 22, gap = 6, cw = pts[0].w, mx = (x0 + x1) / 2, my = (y0 + y1) / 2, spots = [];
+      [0, -.5, .5, -1, 1].forEach(function (f) {
+        spots.push([mx + f * cw, y0 - bh / 2 - gap], [mx + f * cw, y1 + bh / 2 + gap]);
+        spots.push([x1 + bw / 2 + gap, my + f * cw], [x0 - bw / 2 - gap, my + f * cw]);
+      });
+      function over(p, q, pad) {
+        var l = Math.max(p[0] - bw / 2, q.x + pad), r = Math.min(p[0] + bw / 2, q.x + q.w - pad);
+        var t = Math.max(p[1] - bh / 2, q.y + pad), b2 = Math.min(p[1] + bh / 2, q.y + q.h - pad);
+        return l < r && t < b2 ? (r - l) * (b2 - t) : 0;
+      }
+      function cost(p) {
+        if (p[0] - bw / 2 < 0 || p[0] + bw / 2 > W || p[1] - bh / 2 < 0 || p[1] + bh / 2 > H) return 1e9;
+        var sc = 0;
+        pts.forEach(function (q) { sc += over(p, q, 2) * 50; });
+        avoid.forEach(function (q) { sc += over(p, q, q.w * .22) * (q.c === num ? 100 : 20); });
+        placed.forEach(function (q) { sc += over(p, q, -4) * 200; });
+        return sc;
+      }
+      var spot = spots[0], bestCost = Infinity;
+      spots.forEach(function (p, idx) { var sc = cost(p) + idx * .01; if (sc < bestCost) { bestCost = sc; spot = p; } });
+      placed.push({ x: spot[0] - bw / 2, y: spot[1] - bh / 2, w: bw, h: bh });
+      // If the pill had to move away from the group, a short line ties it back:
+      // to the arc joining the group when there is one, else to the group's edge.
+      var tx = apex ? apex[0] : Math.max(x0, Math.min(x1, spot[0])), ty = apex ? apex[1] : Math.max(y0, Math.min(y1, spot[1]));
+      var ex = Math.max(spot[0] - bw / 2, Math.min(spot[0] + bw / 2, tx)), ey = Math.max(spot[1] - bh / 2, Math.min(spot[1] + bh / 2, ty));
+      if (Math.hypot(tx - ex, ty - ey) > gap + 4) svg += '<line class="' + cls + '" x1="' + ex + '" y1="' + ey + '" x2="' + tx + '" y2="' + ty + '"/><circle class="' + cls + '" cx="' + tx + '" cy="' + ty + '" r="3"/>';
+      badges += '<b class="hbadge ' + cls + '" style="left:' + spot[0] + 'px;top:' + spot[1] + 'px">' + text + '</b>';
     }
-    var text = st.count + (st.count === 1 ? ' mine' : ' mines'), bw = 16 + text.length * 7, bh = 22, gap = 6;
-    var W = boardEl.offsetWidth, H = boardEl.offsetHeight, nb = box(st.num), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
-    // Try spots around the group and take the one that covers the fewest numbers.
-    var cw = pts[0].w, spots = [];
-    [0, -.5, .5, -1, 1].forEach(function (f) {
-      spots.push([mx + f * cw, y0 - bh / 2 - gap], [mx + f * cw, y1 + bh / 2 + gap]);
-      spots.push([x1 + bw / 2 + gap, my + f * cw], [x0 - bw / 2 - gap, my + f * cw]);
-    });
-    var numBoxes = [];
-    for (var c = 0; c < game.w * game.h; c++) if ((game.cells[c] === 1 && game.nums[c] > 0) || game.cells[c] === 2) { var bx0 = box(c); if (bx0) numBoxes.push(bx0); }
-    function over(p, q, pad) {
-      var l = Math.max(p[0] - bw / 2, q.x + pad), r = Math.min(p[0] + bw / 2, q.x + q.w - pad);
-      var t = Math.max(p[1] - bh / 2, q.y + pad), b2 = Math.min(p[1] + bh / 2, q.y + q.h - pad);
-      return l < r && t < b2 ? (r - l) * (b2 - t) : 0;
-    }
-    function cost(p) {
-      if (p[0] - bw / 2 < 0 || p[0] + bw / 2 > W || p[1] - bh / 2 < 0 || p[1] + bh / 2 > H) return 1e9;
-      var sc = 0;
-      pts.forEach(function (q) { sc += over(p, q, 2) * 50; });
-      numBoxes.forEach(function (q) { sc += over(p, q, q.w * .22) * (q.c === st.num ? 100 : 20); });
-      return sc;
-    }
-    var spot = spots[0], bestCost = Infinity;
-    spots.forEach(function (p, idx) { var sc = cost(p) + idx * .01; if (sc < bestCost) { bestCost = sc; spot = p; } });
-    // If the pill had to move away from the group, a short line ties it back:
-    // to the arc joining the group when there is one, else to the group's edge.
-    var tx = apex ? apex[0] : Math.max(x0, Math.min(x1, spot[0])), ty = apex ? apex[1] : Math.max(y0, Math.min(y1, spot[1]));
-    var ex = Math.max(spot[0] - bw / 2, Math.min(spot[0] + bw / 2, tx)), ey = Math.max(spot[1] - bh / 2, Math.min(spot[1] + bh / 2, ty));
-    if (Math.hypot(tx - ex, ty - ey) > gap + 4) svg += '<line class="' + cls + '" x1="' + ex + '" y1="' + ey + '" x2="' + tx + '" y2="' + ty + '"/><circle class="' + cls + '" cx="' + tx + '" cy="' + ty + '" r="3"/>';
-    var badge = '<b class="hbadge ' + cls + '" style="left:' + spot[0] + 'px;top:' + spot[1] + 'px">' + text + '</b>';
-    layer.innerHTML = '<svg class="hint-arcs" width="' + W + '" height="' + H + '">' + svg + '</svg>' + badge;
+    function mines(n) { return n + (n === 1 ? ' mine' : ' mines'); }
+    if (st.clash) {
+      // the shared cells first, so their "max" pill gets the best spot
+      group(st.cells, 'gc' + (st.yi % 5) + ' solid', 'max ' + st.max, 7, st.y.num);
+      group(st.x.cells, 'gc' + (st.xi % 5), 'needs ' + st.x.count, 2, st.x.num);
+    } else group(st.cells, 'gc' + (k % 5), mines(st.count), 2, st.num);
+    layer.innerHTML = '<svg class="hint-arcs" width="' + W + '" height="' + H + '">' + svg + '</svg>' + badges;
     var dots = '';
-    for (var j = 0; j <= steps.length; j++) dots += '<i class="' + (j <= k ? 'on gc' + (j % 5) : '') + '"></i>';
+    for (var j = 0; j <= steps.length; j++) dots += '<i class="' + (j <= k ? 'on gc' + ((steps[j] && steps[j].clash ? steps[j].yi : j) % 5) : '') + '"></i>';
     $('hintDots').innerHTML = dots;
     $('hintDots').classList.remove('hidden');
   }
@@ -815,7 +854,7 @@
       renderPanel();
       saveGame();
     }
-    var steps = d.level >= 2 && reasons.length > 1 ? buildSteps(state, reasons) : [];
+    var steps = d.level >= 2 && reasons.length > 1 ? buildSteps(state, reasons, best.safe.concat(best.mines)) : [];
     // Step-by-step only for deductions that need three or more numbers.
     if (steps.length < 3) { finish(); return; }
     clearHint();
