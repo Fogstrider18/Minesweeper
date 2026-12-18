@@ -111,6 +111,8 @@
           <input type="range" id="longPress" min="100" max="1000" step="10">
         </div>
         <div class="row"><label for="vibrate">Vibrate on flag</label><input type="checkbox" id="vibrate" class="switch"></div>
+        <div class="row"><label for="noFlag">No-flag mode</label><input type="checkbox" id="noFlag" class="switch"></div>
+        <p class="help">In no-flag mode you can't place flags, so you clear the board by opening safe cells only. Hints mark proven mines in red instead of flagging them.</p>
         <p class="help">Tap a number whose mines are all flagged to chord (open all its other neighbours). On a computer, left click opens, right click flags, and clicking a number chords. Drag to move around boards larger than the screen.</p>
         <h3>About</h3>
         <p class="help">Works offline once loaded. On iPhone, tap Share then “Add to Home Screen” to install it like an app.</p>
@@ -165,8 +167,11 @@
 
   <!-- Result -->
   <div class="result hidden" id="result">
-    <div class="result-title" id="resultTitle"></div>
-    <div class="result-sub" id="resultSub"></div>
+    <div class="result-head">
+      <div><div class="result-title" id="resultTitle"></div><div class="result-sub" id="resultSub"></div></div>
+      <button class="result-close" id="resultClose" aria-label="Hide results">×</button>
+    </div>
+    <div class="result-stats" id="resultStats"></div>
     <button class="primary" id="resultNew">New game</button>
   </div>
 

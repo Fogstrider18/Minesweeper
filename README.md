@@ -11,7 +11,9 @@ An offline Minesweeper web app for phone and desktop. No build step, no dependen
   - Hard needs advanced deductions that combine several numbers.
   - Evil always contains at least one expert situation (a whole-region or mine-count deduction), on a 30×20 board with 130 mines.
 - **Difficulties**: Easy 9×9/10, Medium 16×16/40, Hard 30×16/99, Evil 30×20/130, and Custom.
-- **Hints** (bottom right): numbers that explain the move turn blue, safe cells turn green, and proven mines are flagged for you. A wrong flag is pointed out first. Games where you use a hint are marked *assisted* and don't count toward best times.
+- **Hints** (bottom right): only highlights, no text. Numbers that explain the move turn blue, safe cells turn green, and proven mines are flagged for you (shown in red in no-flag mode). A wrong flag is shown in red first. Games where you use a hint are marked *assisted* and don't count toward best times.
+- **No-flag mode** (Settings): flags can't be placed, so you clear the board by opening cells only. Games played this way are tagged NF.
+- **Game stats** after every win or loss: time, 3BV (solved/total), 3BV/s, efficiency, clicks (open/flag/chord), and RQP or estimated time. The profile keeps best 3BV/s and best efficiency per difficulty.
 - **Chording**: tap (or click) a number whose mines are all flagged to open its other neighbours.
 - **Controls**: long press to flag by default; switch to tap-to-flag or an on-screen toggle in Settings. The long-press duration is adjustable (default 250 ms). Drag to move around boards bigger than the screen. On a computer, right click flags.
 - **Looks**: light or dark theme, classic or modern style.
