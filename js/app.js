@@ -672,7 +672,8 @@
     markAssisted();
     // Flag the mines it proves, like minesweeper.online does (not in no-flag mode).
     if (!game.nf) best.mines.forEach(function (c) { if (game.cells[c] === 0) { game.cells[c] = 2; game.flags++; } });
-    var reasons = best.reasons;
+    // Show only the numbers the deduction really needs.
+    var reasons = MS.minimizeReasons(game.w, game.h, state, best);
     if (reasons.length > 10) {
       var targets = best.safe.concat(best.mines), nbs = MS.neighbors(game.w, game.h), near = new Set();
       targets.forEach(function (t) { nbs[t].forEach(function (x) { near.add(x); }); });

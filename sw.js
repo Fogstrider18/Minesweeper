@@ -4,7 +4,7 @@
  * the server (bypassing the browser's HTTP cache), and the copy is saved.
  * When offline, the saved copy is used.
  */
-var VERSION = '15';
+var VERSION = '16';
 var CACHE = 'minesweeper-v' + VERSION;
 var ASSETS = [
   './', 'index.html', 'css/style.css',

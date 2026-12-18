@@ -410,6 +410,42 @@
   }
 
   /*
+   * Smallest set of numbers that still proves a deduction (for hints).
+   * Starts from the deduction's numbers and drops any whose removal still leaves
+   * every shown safe cell and mine forced, trying the ones furthest away first.
+   * Mine-count deductions need the whole board, so they are left alone.
+   */
+  function minimizeReasons(w, h, state, ded) {
+    if (ded.count || ded.reasons.length < 2 || ded.reasons.length > 40) return ded.reasons;
+    var cons = buildConstraints(w, h, state);
+    if (!cons) return ded.reasons;
+    var byCell = new Map();
+    cons.forEach(function (k) { byCell.set(k.cell, k); });
+    var keep = ded.reasons.filter(function (c) { return byCell.has(c); });
+    var targets = ded.safe.concat(ded.mines);
+    function proves(list) {
+      var cl = list.map(function (c) { return byCell.get(c); }), vs = new Set();
+      cl.forEach(function (k) { k.cells.forEach(function (x) { vs.add(x); }); });
+      for (var t = 0; t < targets.length; t++) if (!vs.has(targets[t])) return false;
+      var r = csp(Array.from(vs), cl, { budget: 20000 });
+      if (!r || r.aborted) return false;
+      var S = new Set(r.safe), M = new Set(r.mines);
+      return ded.safe.every(function (c) { return S.has(c); }) && ded.mines.every(function (c) { return M.has(c); });
+    }
+    if (!proves(keep)) return ded.reasons;
+    function dist(c) {
+      var x = c % w, y = (c - x) / w, best = Infinity;
+      targets.forEach(function (t) { var tx = t % w, ty = (t - tx) / w; best = Math.min(best, Math.max(Math.abs(tx - x), Math.abs(ty - y))); });
+      return best;
+    }
+    keep.slice().sort(function (a, b) { return dist(b) - dist(a); }).forEach(function (c) {
+      var trial = keep.filter(function (x) { return x !== c; });
+      if (trial.length && proves(trial)) keep = trial;
+    });
+    return keep;
+  }
+
+  /*
    * Find deductions at the lowest level that has any, up to maxLevel.
    * Returns {level, list:[deductions]} or {level:0, list:[]} when stuck,
    * or null when the knowledge is inconsistent.
@@ -493,6 +529,7 @@
     return { solved: true, maxLevel: used, counts: counts, state: state, nums: nums };
   }
 
+  MS.minimizeReasons = minimizeReasons;
   MS.UNKNOWN = UNKNOWN;
   MS.MINE = MINE;
   MS.LEVEL_NAMES = LEVEL_NAMES;
