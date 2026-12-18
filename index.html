@@ -35,6 +35,9 @@
         <button data-mode="ng">No guess</button>
       </div>
       <div class="top-actions">
+        <button class="icon-btn nf-btn" id="nfBtn" aria-label="No flags" aria-pressed="false" title="No flags">
+          <svg viewBox="0 0 24 24"><path d="M7 21V4"/><path d="M7.5 4.5h10.5l-2.6 4 2.6 4H7.5z"/><path class="slash" d="M3.5 3.5l17 17"/></svg>
+        </button>
         <button class="icon-btn" id="profileBtn" aria-label="Profile and stats" title="Profile">
           <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
         </button>
@@ -111,7 +114,9 @@
           <input type="range" id="longPress" min="100" max="1000" step="10">
         </div>
         <div class="row"><label for="vibrate">Vibrate on flag</label><input type="checkbox" id="vibrate" class="switch"></div>
-        <p class="help">Tap a number whose mines are all flagged to chord (open all its other neighbours). On a computer, left click opens, right click flags, and clicking a number chords. Drag to move around boards larger than the screen.</p>
+        <div class="row"><label for="noFlag">No-flag mode</label><input type="checkbox" id="noFlag" class="switch"></div>
+        <p class="help">Also the crossed-out flag button at the top. With no flags you clear the board by opening safe cells only, in Standard or No guess, and those games keep their own stats and best times. Hints mark proven mines in red instead of flagging them.</p>
+        <p class="help">Tap a number whose mines are all flagged to chord (open all its other neighbours). On a computer, left click opens, right click flags, and clicking a number chords. Drag to move around boards larger than the screen, and pinch to zoom.</p>
         <h3>About</h3>
         <p class="help">Works offline once loaded. On iPhone, tap Share then “Add to Home Screen” to install it like an app.</p>
       </div>
@@ -130,7 +135,7 @@
           <div class="seg small wide" id="clogicSeg">
             <button data-v="1">Easy</button><button data-v="2">Medium</button><button data-v="3">Hard</button><button data-v="4">Evil</button>
           </div>
-          <p class="help">How hard the logic may get on a custom no-guess board.</p>
+          <p class="help">Each level needs the same logic as that preset: Evil logic always includes at least one expert deduction. Very small or very dense boards may not fit the harder levels; you then get the hardest board found.</p>
         </div>
         <p class="help" id="customNote"></p>
         <button class="primary" id="customGo">Play</button>
@@ -144,7 +149,10 @@
       <div class="sheet-head"><h2 id="profileTitle">Profile</h2><button class="close" data-close>Done</button></div>
       <div class="sheet-body">
         <div class="summary" id="profileSummary"></div>
-        <div class="seg small" id="statsModeSeg"><button data-v="standard">Standard</button><button data-v="ng">No guess</button></div>
+        <div class="stats-segs">
+          <div class="seg small" id="statsModeSeg"><button data-v="standard">Standard</button><button data-v="ng">No guess</button></div>
+          <div class="seg small" id="statsFlagSeg"><button data-v="flags">Flags</button><button data-v="nf">No flags</button></div>
+        </div>
         <div id="statsTable"></div>
         <h3>Recent games</h3>
         <div id="recentList"></div>
@@ -165,8 +173,11 @@
 
   <!-- Result -->
   <div class="result hidden" id="result">
-    <div class="result-title" id="resultTitle"></div>
-    <div class="result-sub" id="resultSub"></div>
+    <div class="result-head">
+      <div><div class="result-title" id="resultTitle"></div><div class="result-sub" id="resultSub"></div></div>
+      <button class="result-close" id="resultClose" aria-label="Hide results">×</button>
+    </div>
+    <div class="result-stats" id="resultStats"></div>
     <button class="primary" id="resultNew">New game</button>
   </div>
 

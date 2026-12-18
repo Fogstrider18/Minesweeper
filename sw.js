@@ -1,5 +1,5 @@
 /* Offline support: cache the whole app, serve from cache, refresh in the background. */
-var CACHE = 'minesweeper-v1';
+var CACHE = 'minesweeper-v2';
 var ASSETS = [
   './', 'index.html', 'css/style.css',
   'js/solver.js', 'js/generator.js', 'js/app.js', 'js/worker.js',

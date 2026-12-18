@@ -16,7 +16,7 @@
 
   var DEFAULT_SETTINGS = {
     theme: 'dark', style: 'classic', flag: 'longpress', longPress: 250, cellSize: 0,
-    vibrate: true, mode: 'standard', diff: 'easy',
+    vibrate: true, noFlag: false, mode: 'standard', diff: 'easy',
     custom: { w: 20, h: 20, m: 60, logic: 3 }
   };
 
@@ -50,7 +50,11 @@
   function config(mode, diff) {
     if (diff === 'custom') {
       var c = settings.custom;
-      return { w: c.w, h: c.h, m: c.m, ng: { maxLevel: c.logic, minLevel: 0, timeLimit: 25000 } };
+      // Custom no-guess boards need the same logic as the preset of that level
+      // (e.g. Evil logic always has at least one expert deduction). If the board
+      // is too small or dense to fit that, the hardest board found is used.
+      var preset = DIFFS[['easy', 'medium', 'hard', 'evil'][c.logic - 1]].ng;
+      return { w: c.w, h: c.h, m: c.m, ng: Object.assign({}, preset, { timeLimit: 12000 }) };
     }
     return DIFFS[diff];
   }
@@ -69,7 +73,7 @@
       status: 'generating',
       elapsed: 0, runningSince: 0,
       hinted: false, hints: 0, revealed: 0, flags: 0,
-      exploded: -1, last: -1
+      exploded: -1, last: -1, nf: !!settings.noFlag, clicks: { l: 0, r: 0, d: 0 }
     };
     buildBoard();
     if (mode === 'standard') {
@@ -209,6 +213,7 @@
     if (i === g.exploded) cls += ' boom';
     if (hintState) {
       if (hintState.wrong.has(i)) cls += ' hw';
+      else if (hintState.mines.has(i) && game.nf) cls += ' hm';
       else if (hintState.safe.has(i) || hintState.mines.has(i) || hintState.start.has(i)) cls += ' hs';
       else if (hintState.reasons.has(i)) cls += ' hr';
     }
@@ -305,7 +310,9 @@
     document.querySelectorAll('#diffBar button').forEach(function (b) {
       b.classList.toggle('on', b.dataset.diff === settings.diff);
     });
-    toggleBtn.style.display = settings.flag === 'toggle' ? '' : 'none';
+    $('nfBtn').classList.toggle('on', !!settings.noFlag);
+    $('nfBtn').setAttribute('aria-pressed', settings.noFlag ? 'true' : 'false');
+    toggleBtn.style.display = settings.flag === 'toggle' && !(game && game.nf) ? '' : 'none';
     toggleBtn.classList.toggle('on', toggleFlag);
     toggleBtn.innerHTML = toggleFlag
       ? '<span class="ico flag-ico"></span>'
@@ -313,7 +320,8 @@
     toggleBtn.title = toggleFlag ? 'Tapping flags' : 'Tapping opens';
     var bits = [];
     if (game) {
-      if (!game.hinted || window.innerWidth > 430) bits.push(game.w + '×' + game.h + ' · ' + game.m);
+      if (!(game.hinted || game.nf) || window.innerWidth > 430) bits.push(game.w + '×' + game.h + ' · ' + game.m);
+      if (game.nf) bits.push('<span class="badge nf">No flags</span>');
       if (game.hinted) bits.push('<span class="badge">Assisted</span>');
     }
     statusEl.innerHTML = bits.join(' ');
@@ -381,7 +389,9 @@
   }
 
   function reveal(i) {
-    if (!canPlay() || game.cells[i] !== 0) return;
+    if (!canPlay()) return;
+    game.clicks.l++;
+    if (game.cells[i] !== 0) return;
     begin();
     game.last = i;
     if (game.mines[i]) { lose(i); return; }
@@ -407,7 +417,9 @@
   }
 
   function chord(i) {
-    if (!canPlay() || game.cells[i] !== 1 || game.nums[i] === 0) return;
+    if (!canPlay() || game.cells[i] !== 1) return;
+    game.clicks.d++;
+    if (game.nums[i] === 0) return;
     var nb = MS.neighbors(game.w, game.h)[i], flags = 0, hidden = [];
     for (var k = 0; k < nb.length; k++) {
       if (game.cells[nb[k]] === 2) flags++;
@@ -431,7 +443,9 @@
   }
 
   function flag(i) {
-    if (!canPlay() || game.cells[i] === 1) return;
+    if (!canPlay() || game.nf) return;
+    game.clicks.r++;
+    if (game.cells[i] === 1) return;
     if (game.cells[i] === 0) { game.cells[i] = 2; game.flags++; }
     else { game.cells[i] = 0; game.flags--; }
     game.last = i;
@@ -456,34 +470,97 @@
     var rec = recordResult(true);
     render();
     saveGame();
-    var t = elapsed() / 1000;
-    var sub = t.toFixed(2) + ' s';
-    if (game.hinted) sub += ' · assisted (' + game.hints + ' hint' + (game.hints === 1 ? '' : 's') + ')';
-    else if (rec && rec.newBest) sub += ' · new best time!';
-    showResult('You win!', sub, true);
+    var tags = [];
+    if (rec && rec.newBest) tags.push('New best time!');
+    if (game.nf) tags.push('No flags');
+    if (game.hinted) tags.push('Assisted · ' + game.hints + ' hint' + (game.hints === 1 ? '' : 's'));
+    showResult('You win!', tags.join(' · '), true, rec && rec.gs);
   }
 
   function lose(i) {
     stopClock();
     game.status = 'lost';
     game.exploded = i;
-    recordResult(false);
+    var rec = recordResult(false);
     clearHint(true);
     render();
     saveGame();
-    showResult('Boom!', (elapsed() / 1000).toFixed(2) + ' s · ' + Math.round(100 * game.revealed / (game.w * game.h - game.m)) + '% cleared', false);
+    var tags = [];
+    if (game.nf) tags.push('No flags');
+    if (game.hinted) tags.push('Assisted');
+    showResult('Boom!', tags.join(' · '), false, rec && rec.gs);
   }
 
   /* ---------- results ---------- */
   var resultEl = $('result');
-  function showResult(title, sub, won) {
+  function showResult(title, sub, won, gs) {
     $('resultTitle').textContent = title;
     $('resultSub').textContent = sub;
+    $('resultStats').innerHTML = gs ? statTiles(gs, won) : '';
     resultEl.classList.toggle('won', won);
     resultEl.classList.remove('hidden');
   }
   function hideResult() { resultEl.classList.add('hidden'); }
   $('resultNew').addEventListener('click', function () { newGame(); });
+  $('resultClose').addEventListener('click', hideResult);
+
+  /* ---------- per-game statistics (as on minesweepergame.com) ---------- */
+
+  // 3BV: the fewest left clicks that clear the board without flags.
+  // Every opening counts once, plus every number not on the edge of an opening.
+  // "Solved" counts only the openings and cells the player has opened.
+  function bbbv(g) {
+    var n = g.w * g.h, nb = MS.neighbors(g.w, g.h), covered = new Uint8Array(n);
+    var total = 0, solved = 0;
+    for (var i = 0; i < n; i++) {
+      if (g.mines[i] || g.nums[i] !== 0 || covered[i]) continue;
+      total++;
+      var stack = [i], open = false;
+      covered[i] = 1;
+      while (stack.length) {
+        var c = stack.pop();
+        if (g.cells[c] === 1) open = true;
+        if (g.nums[c] !== 0) continue;
+        for (var k = 0; k < nb[c].length; k++) {
+          var t = nb[c][k];
+          if (!covered[t]) { covered[t] = 1; stack.push(t); }
+        }
+      }
+      if (open) solved++;
+    }
+    for (i = 0; i < n; i++) {
+      if (g.mines[i] || covered[i]) continue;
+      total++;
+      if (g.cells[i] === 1) solved++;
+    }
+    return { total: total, solved: solved };
+  }
+
+  function gameStats(g, won) {
+    var b = bbbv(g), t = elapsed() / 1000, c = g.clicks || { l: 0, r: 0, d: 0 };
+    var clicks = c.l + c.r + c.d;
+    var solved = won ? b.total : b.solved;
+    return {
+      time: t, bbbv: b.total, solved: solved,
+      bbbvs: t > 0 ? solved / t : 0,
+      clicks: clicks, l: c.l, r: c.r, d: c.d,
+      eff: clicks ? Math.round(100 * solved / clicks) : 0,
+      est: won ? t : (solved ? t * b.total / solved : 0),
+      pct: Math.round(100 * g.revealed / (g.w * g.h - g.m))
+    };
+  }
+
+  function statTiles(gs, won) {
+    var rows = [
+      [gs.time.toFixed(2) + 's', won ? 'Time' : 'Time · ' + gs.pct + '% cleared'],
+      [won ? String(gs.bbbv) : gs.solved + ' / ' + gs.bbbv, '3BV'],
+      [gs.bbbvs.toFixed(2), '3BV/s'],
+      [gs.eff + '%', 'Efficiency'],
+      [String(gs.clicks), 'Clicks · ' + gs.l + ' open, ' + gs.r + ' flag, ' + gs.d + ' chord'],
+      [won ? (gs.time * gs.time / Math.max(1, gs.bbbv)).toFixed(1) : (gs.est ? gs.est.toFixed(1) + 's' : '—'), won ? 'RQP' : 'Estimated time']
+    ];
+    return rows.map(function (r) { return '<div class="gs"><b>' + r[0] + '</b><span>' + r[1] + '</span></div>'; }).join('');
+  }
 
   /* ================= hints ================= */
 
@@ -501,14 +578,13 @@
     renderBars();
   }
 
-  function showHint(h, msg) {
+  function showHint(h) {
     clearHint();
     hintState = {
       safe: new Set(h.safe || []), mines: new Set(h.mines || []), reasons: new Set(h.reasons || []),
       wrong: new Set(h.wrong || []), start: new Set(h.start || [])
     };
     render();
-    toast(msg, 3800);
     scrollIntoView((h.safe && h.safe[0]) != null ? h.safe[0] : (h.mines && h.mines[0]) != null ? h.mines[0] : (h.wrong && h.wrong[0]) != null ? h.wrong[0] : h.start && h.start[0]);
   }
 
@@ -517,7 +593,7 @@
     if (game.status === 'generating') { toast('Still building the board…'); return; }
     if (game.status === 'won' || game.status === 'lost' || game.status === 'failed') { toast('Start a new game first.'); return; }
     if (game.status === 'ready' && !game.revealed) {
-      if (game.start >= 0) showHint({ start: [game.start] }, 'Start here: this cell is an opening.');
+      if (game.start >= 0) showHint({ start: [game.start] });
       else toast('Standard mode: the first click is always a guess.');
       return;
     }
@@ -526,7 +602,7 @@
     if (wrong.length) {
       markAssisted();
       var near = nearest(wrong.map(function (c) { return [c]; }))[0];
-      showHint({ wrong: near }, 'This flag is wrong: there is no mine here.');
+      showHint({ wrong: near });
       saveGame();
       return;
     }
@@ -541,8 +617,8 @@
     }
     var best = pickDeduction(d.list);
     markAssisted();
-    // Flag the mines it proves, like minesweeper.online does.
-    best.mines.forEach(function (c) { if (game.cells[c] === 0) { game.cells[c] = 2; game.flags++; } });
+    // Flag the mines it proves, like minesweeper.online does (not in no-flag mode).
+    if (!game.nf) best.mines.forEach(function (c) { if (game.cells[c] === 0) { game.cells[c] = 2; game.flags++; } });
     var reasons = best.reasons;
     if (reasons.length > 10) {
       var targets = best.safe.concat(best.mines), nbs = MS.neighbors(game.w, game.h), near = new Set();
@@ -550,22 +626,9 @@
       var filtered = reasons.filter(function (r) { return near.has(r); });
       if (filtered.length) reasons = filtered;
     }
-    showHint({ safe: best.safe, mines: best.mines, reasons: reasons }, hintText(d.level, best));
+    showHint({ safe: best.safe, mines: best.mines, reasons: reasons });
     renderPanel();
     saveGame();
-  }
-
-  function hintText(level, ded) {
-    var what = ded.safe.length && ded.mines.length ? 'Green cells are solved: safe ones to open, mines are flagged.'
-      : ded.safe.length ? (ded.safe.length === 1 ? 'The green cell is safe.' : 'The green cells are safe.')
-      : (ded.mines.length === 1 ? 'The flagged cell is a mine.' : 'The flagged cells are mines.');
-    if (level === 1) {
-      return (ded.safe.length ? 'This number already has all its mines. ' : 'This number has exactly as many hidden cells as mines. ') + what;
-    }
-    if (level === 2) return 'Pattern: compare the two blue numbers. ' + what;
-    if (level === 3) return 'Advanced: combine the blue numbers. ' + what;
-    if (ded.count) return 'Expert: use the mines-left counter together with the blue numbers. ' + what;
-    return 'Expert: only one layout of mines fits all the blue numbers here. ' + what;
   }
 
   // Pick the deduction closest to the player's last move.
@@ -616,6 +679,7 @@
   function primary(i) {
     if (!game || i < 0) return;
     if (game.cells[i] === 1) { chord(i); return; }
+    if (game.nf) { reveal(i); return; }
     var mode = settings.flag;
     if (mode === 'tap' || (mode === 'toggle' && toggleFlag)) flag(i);
     else reveal(i);
@@ -623,13 +687,14 @@
   function secondary(i) {
     if (!game || i < 0) return;
     if (game.cells[i] === 1) { chord(i); return; }
+    if (game.nf) return; // no-flag mode: holding does nothing
     var mode = settings.flag;
     if (mode === 'tap' || (mode === 'toggle' && toggleFlag)) reveal(i);
     else flag(i);
   }
 
   viewport.addEventListener('pointerdown', function (e) {
-    if (press) { cancelPress(); return; } // second finger: let the browser handle it
+    if (press || pinch) { cancelPress(); return; } // second finger: pinch zoom
     var i = cellAt(e);
     press = {
       id: e.pointerId, i: i, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY,
@@ -689,6 +754,47 @@
   viewport.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   // iOS: stop the long-press text magnifier and callout
   boardEl.addEventListener('touchstart', function () {}, { passive: true });
+
+  /* ---------- pinch to zoom (phones and tablets) ---------- */
+  var pinch = null, pinchRaf = 0, pinchNext = null;
+  function touchDist(t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
+  function touchMid(t) { return { x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 }; }
+  viewport.addEventListener('touchstart', function (e) {
+    if (e.touches.length !== 2) return;
+    cancelPress();
+    e.preventDefault();
+    var m = touchMid(e.touches), br = boardEl.getBoundingClientRect();
+    pinch = { d0: touchDist(e.touches), s0: curCell, cx: (m.x - br.left) / curCell, cy: (m.y - br.top) / curCell };
+  }, { passive: false });
+  viewport.addEventListener('touchmove', function (e) {
+    if (!pinch || e.touches.length !== 2) return;
+    e.preventDefault();
+    pinchNext = { d: touchDist(e.touches), m: touchMid(e.touches) };
+    if (!pinchRaf) pinchRaf = requestAnimationFrame(applyPinch);
+  }, { passive: false });
+  function applyPinch() {
+    pinchRaf = 0;
+    if (!pinch || !pinchNext) return;
+    var size = Math.max(16, Math.min(64, Math.round(pinch.s0 * pinchNext.d / pinch.d0)));
+    if (size !== curCell) {
+      settings.cellSize = size;
+      applyCellSize();
+    }
+    // keep the cell under the fingers in place
+    var br = boardEl.getBoundingClientRect();
+    viewport.scrollLeft += br.left - (pinchNext.m.x - pinch.cx * curCell);
+    viewport.scrollTop += br.top - (pinchNext.m.y - pinch.cy * curCell);
+  }
+  function endPinch(e) {
+    if (!pinch || e.touches.length >= 2) return;
+    pinch = null;
+    saveSettings();
+    syncSettingsForm();
+  }
+  viewport.addEventListener('touchend', endPinch);
+  viewport.addEventListener('touchcancel', endPinch);
+  // Safari's own page zoom gesture
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
 
   document.addEventListener('keydown', function (e) {
     if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
@@ -772,6 +878,7 @@
     $('cellSize').value = settings.cellSize || curCell;
     $('cellSizeOut').textContent = settings.cellSize ? settings.cellSize + ' px' : 'Auto (' + curCell + ' px)';
     $('vibrate').checked = !!settings.vibrate;
+    $('noFlag').checked = !!settings.noFlag;
   }
 
   var mql = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
@@ -796,6 +903,16 @@
   });
   $('cellAuto').addEventListener('click', function () { settings.cellSize = 0; saveSettings(); applyCellSize(); syncSettingsForm(); });
   $('vibrate').addEventListener('change', function (e) { settings.vibrate = e.target.checked; saveSettings(); });
+  function setNoFlag(on) {
+    if (!!settings.noFlag === on) return;
+    settings.noFlag = on;
+    saveSettings();
+    syncSettingsForm();
+    newGame(); // like switching mode: start a fresh game with or without flags
+    toast(on ? 'No flags: on' : 'No flags: off');
+  }
+  $('noFlag').addEventListener('change', function (e) { setNoFlag(e.target.checked); });
+  $('nfBtn').addEventListener('click', function () { setNoFlag(!settings.noFlag); });
   $('settingsBtn').addEventListener('click', function () { syncSettingsForm(); openModal('settingsModal'); });
 
   /* ---------- custom ---------- */
@@ -840,11 +957,13 @@
 
   function recordResult(won) {
     var g = game;
-    if (g.recorded) return null;
+    if (g.recorded) return { gs: gameStats(g, won) };
     g.recorded = true;
-    var bucket = stats[g.mode] || (stats[g.mode] = {});
+    var bk = g.mode + (g.nf ? '_nf' : '');
+    var bucket = stats[bk] || (stats[bk] = {});
     var rec = bucket[g.diff] || (bucket[g.diff] = emptyRec());
     var t = Math.round(elapsed());
+    var gs = gameStats(g, won);
     rec.played++;
     rec.time += t;
     var newBest = false;
@@ -853,26 +972,31 @@
       rec.cur++;
       if (rec.cur > rec.bestStreak) rec.bestStreak = rec.cur;
       if (g.hinted) rec.assisted++;
-      else if (g.diff !== 'custom' && (rec.best == null || t < rec.best)) { rec.best = t; newBest = true; }
+      else {
+        if (g.diff !== 'custom' && (rec.best == null || t < rec.best)) { rec.best = t; newBest = true; }
+        if (rec.best3bvs == null || gs.bbbvs > rec.best3bvs) rec.best3bvs = +gs.bbbvs.toFixed(3);
+        if (rec.bestEff == null || gs.eff > rec.bestEff) rec.bestEff = gs.eff;
+      }
     } else {
       rec.cur = 0;
     }
     stats.history.unshift({
       mode: g.mode, diff: g.diff, w: g.w, h: g.h, m: g.m, won: won, time: t,
-      assisted: g.hinted, hints: g.hints, date: Date.now(),
-      pct: Math.round(100 * g.revealed / (g.w * g.h - g.m))
+      assisted: g.hinted, hints: g.hints, date: Date.now(), nf: g.nf,
+      pct: gs.pct, bbbv: gs.bbbv, solved: gs.solved, bbbvs: +gs.bbbvs.toFixed(3), eff: gs.eff, clicks: gs.clicks
     });
     if (stats.history.length > 100) stats.history.length = 100;
     save('ms.stats', stats);
-    return { newBest: newBest };
+    return { newBest: newBest, gs: gs };
   }
 
-  var statsMode = null;
+  var statsMode = null, statsNF = false;
   function renderProfile() {
     if (!statsMode) statsMode = settings.mode;
     segSync('statsModeSeg', statsMode);
+    segSync('statsFlagSeg', statsNF ? 'nf' : 'flags');
     var tot = { played: 0, wins: 0, assisted: 0, time: 0 };
-    ['standard', 'ng'].forEach(function (m) {
+    ['standard', 'ng', 'standard_nf', 'ng_nf'].forEach(function (m) {
       var b = stats[m] || {};
       Object.keys(b).forEach(function (d) {
         tot.played += b[d].played; tot.wins += b[d].wins; tot.assisted += b[d].assisted; tot.time += b[d].time;
@@ -883,7 +1007,7 @@
       tile(tot.played ? Math.round(100 * tot.wins / tot.played) + '%' : '—', 'Win rate') +
       tile(fmtDuration(tot.time), 'Time played');
 
-    var b = stats[statsMode] || {};
+    var b = stats[statsMode + (statsNF ? '_nf' : '')] || {};
     var html = '<table class="stats"><thead><tr><th></th><th>Played</th><th>Won</th><th>Win %</th><th>Best</th><th>Streak</th></tr></thead><tbody>';
     DIFF_ORDER.forEach(function (d) {
       var r = b[d] || emptyRec();
@@ -894,7 +1018,15 @@
         '<td>' + (r.best != null ? (r.best / 1000).toFixed(2) + 's' : '—') + '</td>' +
         '<td>' + r.cur + '<small>best ' + r.bestStreak + '</small></td></tr>';
     });
-    html += '</tbody></table><p class="help">Best times count only games won without hints. Games where you used a hint are marked assisted.</p>';
+    html += '</tbody></table>';
+    html += '<table class="stats"><thead><tr><th></th><th>Best 3BV/s</th><th>Best efficiency</th></tr></thead><tbody>';
+    DIFF_ORDER.forEach(function (d) {
+      var r = b[d] || emptyRec();
+      html += '<tr><th>' + (d === 'custom' ? 'Custom' : DIFFS[d].label) + '</th>' +
+        '<td>' + (r.best3bvs != null ? r.best3bvs.toFixed(2) : '—') + '</td>' +
+        '<td>' + (r.bestEff != null ? r.bestEff + '%' : '—') + '</td></tr>';
+    });
+    html += '</tbody></table><p class="help">Records count only games won without hints. Games where you used a hint are marked assisted. 3BV is the fewest clicks that clear the board; efficiency is 3BV divided by your clicks.</p>';
     $('statsTable').innerHTML = html;
 
     var list = stats.history.slice(0, 25);
@@ -902,9 +1034,10 @@
       var label = (h.diff === 'custom' ? 'Custom ' + h.w + '×' + h.h : DIFFS[h.diff].label);
       return '<div class="recent ' + (h.won ? 'won' : 'lost') + '">' +
         '<span class="res">' + (h.won ? 'Won' : 'Lost') + '</span>' +
-        '<span class="what">' + MODE_LABEL[h.mode] + ' · ' + label + (h.assisted ? ' <span class="badge">Assisted</span>' : '') + '</span>' +
+        '<span class="what">' + MODE_LABEL[h.mode] + ' · ' + label + (h.nf ? ' <span class="badge nf">NF</span>' : '') + (h.assisted ? ' <span class="badge">Assisted</span>' : '') + '</span>' +
         '<span class="time">' + (h.time / 1000).toFixed(1) + 's' + (h.won ? '' : ' · ' + h.pct + '%') + '</span>' +
-        '<span class="date">' + new Date(h.date).toLocaleDateString() + '</span></div>';
+        '<span class="date">' + new Date(h.date).toLocaleDateString() +
+        (h.bbbv != null ? ' · 3BV ' + (h.won ? h.bbbv : h.solved + '/' + h.bbbv) + ' · ' + h.bbbvs.toFixed(2) + ' 3BV/s · ' + h.eff + '% eff' : '') + '</span></div>';
     }).join('') : '<p class="help">No games yet.</p>';
   }
   function tile(v, l) { return '<div class="tile"><b>' + v + '</b><span>' + l + '</span></div>'; }
@@ -915,7 +1048,12 @@
   document.querySelectorAll('#statsModeSeg button').forEach(function (b) {
     b.addEventListener('click', function () { statsMode = b.dataset.v; renderProfile(); });
   });
-  $('profileBtn').addEventListener('click', function () { statsMode = settings.mode; renderProfile(); openModal('profileModal'); });
+  document.querySelectorAll('#statsFlagSeg button').forEach(function (b) {
+    b.addEventListener('click', function () { statsNF = b.dataset.v === 'nf'; renderProfile(); });
+  });
+  $('profileBtn').addEventListener('click', function () {
+    statsMode = settings.mode; statsNF = !!settings.noFlag; renderProfile(); openModal('profileModal');
+  });
   $('resetStats').addEventListener('click', function () {
     $('confirmText').textContent = 'Reset all stats and game history? This cannot be undone.';
     openModal('confirmModal');
@@ -947,14 +1085,15 @@
       mode: g.mode, diff: g.diff, w: g.w, h: g.h, m: g.m, start: g.start,
       mines: Array.prototype.join.call(g.mines, ''), cells: Array.prototype.join.call(g.cells, ''),
       status: g.status, elapsed: elapsed(), hinted: g.hinted, hints: g.hints, flags: g.flags,
-      revealed: g.revealed, exploded: g.exploded, last: g.last, recorded: !!g.recorded
+      revealed: g.revealed, exploded: g.exploded, last: g.last, recorded: !!g.recorded,
+      nf: g.nf, clicks: g.clicks
     });
   }
 
   function restoreGame() {
     var s = load('ms.game', null);
     if (!s || !s.mines || s.status === 'won' || s.status === 'lost') return false;
-    if (s.mode !== settings.mode || s.diff !== settings.diff) return false;
+    if (s.mode !== settings.mode || s.diff !== settings.diff || !!s.nf !== !!settings.noFlag) return false;
     var n = s.w * s.h;
     if (s.mines.length !== n || s.cells.length !== n) return false;
     game = {
@@ -962,7 +1101,8 @@
       mines: Uint8Array.from(s.mines.split('').map(Number)), nums: null, start: s.start,
       cells: Uint8Array.from(s.cells.split('').map(Number)), status: s.status,
       elapsed: s.elapsed || 0, runningSince: 0, hinted: s.hinted, hints: s.hints || 0,
-      revealed: s.revealed, flags: s.flags, exploded: s.exploded, last: s.last, recorded: s.recorded
+      revealed: s.revealed, flags: s.flags, exploded: s.exploded, last: s.last, recorded: s.recorded,
+      nf: !!s.nf, clicks: s.clicks || { l: 0, r: 0, d: 0 }
     };
     game.nums = MS.countNumbers(game.w, game.h, game.mines);
     buildBoard();
