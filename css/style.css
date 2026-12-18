@@ -294,3 +294,7 @@ table.stats small { display: block; color: var(--muted); font-size: 11px; white-
 .recent .date { grid-column: 2 / span 2; font-size: 12px; color: var(--muted); }
 .tool svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .mini { border: 1px solid var(--line); background: var(--chrome-2); border-radius: 8px; padding: 4px 10px; font-size: 13px; font-weight: 600; align-self: flex-start; }
+.nf-btn.on { background: #6b7bd6; border-color: #6b7bd6; color: #fff; }
+.nf-btn .slash { opacity: 0; }
+.nf-btn.on .slash { opacity: 1; }
+.stats-segs { display: flex; flex-wrap: wrap; gap: 8px; }

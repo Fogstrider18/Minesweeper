@@ -50,7 +50,11 @@
   function config(mode, diff) {
     if (diff === 'custom') {
       var c = settings.custom;
-      return { w: c.w, h: c.h, m: c.m, ng: { maxLevel: c.logic, minLevel: 0, timeLimit: 25000 } };
+      // Custom no-guess boards need the same logic as the preset of that level
+      // (e.g. Evil logic always has at least one expert deduction). If the board
+      // is too small or dense to fit that, the hardest board found is used.
+      var preset = DIFFS[['easy', 'medium', 'hard', 'evil'][c.logic - 1]].ng;
+      return { w: c.w, h: c.h, m: c.m, ng: Object.assign({}, preset, { timeLimit: 12000 }) };
     }
     return DIFFS[diff];
   }
@@ -306,6 +310,8 @@
     document.querySelectorAll('#diffBar button').forEach(function (b) {
       b.classList.toggle('on', b.dataset.diff === settings.diff);
     });
+    $('nfBtn').classList.toggle('on', !!settings.noFlag);
+    $('nfBtn').setAttribute('aria-pressed', settings.noFlag ? 'true' : 'false');
     toggleBtn.style.display = settings.flag === 'toggle' && !(game && game.nf) ? '' : 'none';
     toggleBtn.classList.toggle('on', toggleFlag);
     toggleBtn.innerHTML = toggleFlag
@@ -688,7 +694,7 @@
   }
 
   viewport.addEventListener('pointerdown', function (e) {
-    if (press) { cancelPress(); return; } // second finger: let the browser handle it
+    if (press || pinch) { cancelPress(); return; } // second finger: pinch zoom
     var i = cellAt(e);
     press = {
       id: e.pointerId, i: i, x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY,
@@ -748,6 +754,47 @@
   viewport.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   // iOS: stop the long-press text magnifier and callout
   boardEl.addEventListener('touchstart', function () {}, { passive: true });
+
+  /* ---------- pinch to zoom (phones and tablets) ---------- */
+  var pinch = null, pinchRaf = 0, pinchNext = null;
+  function touchDist(t) { return Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY); }
+  function touchMid(t) { return { x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2 }; }
+  viewport.addEventListener('touchstart', function (e) {
+    if (e.touches.length !== 2) return;
+    cancelPress();
+    e.preventDefault();
+    var m = touchMid(e.touches), br = boardEl.getBoundingClientRect();
+    pinch = { d0: touchDist(e.touches), s0: curCell, cx: (m.x - br.left) / curCell, cy: (m.y - br.top) / curCell };
+  }, { passive: false });
+  viewport.addEventListener('touchmove', function (e) {
+    if (!pinch || e.touches.length !== 2) return;
+    e.preventDefault();
+    pinchNext = { d: touchDist(e.touches), m: touchMid(e.touches) };
+    if (!pinchRaf) pinchRaf = requestAnimationFrame(applyPinch);
+  }, { passive: false });
+  function applyPinch() {
+    pinchRaf = 0;
+    if (!pinch || !pinchNext) return;
+    var size = Math.max(16, Math.min(64, Math.round(pinch.s0 * pinchNext.d / pinch.d0)));
+    if (size !== curCell) {
+      settings.cellSize = size;
+      applyCellSize();
+    }
+    // keep the cell under the fingers in place
+    var br = boardEl.getBoundingClientRect();
+    viewport.scrollLeft += br.left - (pinchNext.m.x - pinch.cx * curCell);
+    viewport.scrollTop += br.top - (pinchNext.m.y - pinch.cy * curCell);
+  }
+  function endPinch(e) {
+    if (!pinch || e.touches.length >= 2) return;
+    pinch = null;
+    saveSettings();
+    syncSettingsForm();
+  }
+  viewport.addEventListener('touchend', endPinch);
+  viewport.addEventListener('touchcancel', endPinch);
+  // Safari's own page zoom gesture
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); });
 
   document.addEventListener('keydown', function (e) {
     if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
@@ -856,13 +903,16 @@
   });
   $('cellAuto').addEventListener('click', function () { settings.cellSize = 0; saveSettings(); applyCellSize(); syncSettingsForm(); });
   $('vibrate').addEventListener('change', function (e) { settings.vibrate = e.target.checked; saveSettings(); });
-  $('noFlag').addEventListener('change', function (e) {
-    settings.noFlag = e.target.checked;
+  function setNoFlag(on) {
+    if (!!settings.noFlag === on) return;
+    settings.noFlag = on;
     saveSettings();
-    // Switch right away if the current game hasn't started; otherwise from the next game.
-    if (game && game.status !== 'playing') newGame();
-    else toast(settings.noFlag ? 'No-flag mode starts with your next game.' : 'Flags are back from your next game.');
-  });
+    syncSettingsForm();
+    newGame(); // like switching mode: start a fresh game with or without flags
+    toast(on ? 'No flags: on' : 'No flags: off');
+  }
+  $('noFlag').addEventListener('change', function (e) { setNoFlag(e.target.checked); });
+  $('nfBtn').addEventListener('click', function () { setNoFlag(!settings.noFlag); });
   $('settingsBtn').addEventListener('click', function () { syncSettingsForm(); openModal('settingsModal'); });
 
   /* ---------- custom ---------- */
@@ -909,7 +959,8 @@
     var g = game;
     if (g.recorded) return { gs: gameStats(g, won) };
     g.recorded = true;
-    var bucket = stats[g.mode] || (stats[g.mode] = {});
+    var bk = g.mode + (g.nf ? '_nf' : '');
+    var bucket = stats[bk] || (stats[bk] = {});
     var rec = bucket[g.diff] || (bucket[g.diff] = emptyRec());
     var t = Math.round(elapsed());
     var gs = gameStats(g, won);
@@ -939,12 +990,13 @@
     return { newBest: newBest, gs: gs };
   }
 
-  var statsMode = null;
+  var statsMode = null, statsNF = false;
   function renderProfile() {
     if (!statsMode) statsMode = settings.mode;
     segSync('statsModeSeg', statsMode);
+    segSync('statsFlagSeg', statsNF ? 'nf' : 'flags');
     var tot = { played: 0, wins: 0, assisted: 0, time: 0 };
-    ['standard', 'ng'].forEach(function (m) {
+    ['standard', 'ng', 'standard_nf', 'ng_nf'].forEach(function (m) {
       var b = stats[m] || {};
       Object.keys(b).forEach(function (d) {
         tot.played += b[d].played; tot.wins += b[d].wins; tot.assisted += b[d].assisted; tot.time += b[d].time;
@@ -955,7 +1007,7 @@
       tile(tot.played ? Math.round(100 * tot.wins / tot.played) + '%' : '—', 'Win rate') +
       tile(fmtDuration(tot.time), 'Time played');
 
-    var b = stats[statsMode] || {};
+    var b = stats[statsMode + (statsNF ? '_nf' : '')] || {};
     var html = '<table class="stats"><thead><tr><th></th><th>Played</th><th>Won</th><th>Win %</th><th>Best</th><th>Streak</th></tr></thead><tbody>';
     DIFF_ORDER.forEach(function (d) {
       var r = b[d] || emptyRec();
@@ -996,7 +1048,12 @@
   document.querySelectorAll('#statsModeSeg button').forEach(function (b) {
     b.addEventListener('click', function () { statsMode = b.dataset.v; renderProfile(); });
   });
-  $('profileBtn').addEventListener('click', function () { statsMode = settings.mode; renderProfile(); openModal('profileModal'); });
+  document.querySelectorAll('#statsFlagSeg button').forEach(function (b) {
+    b.addEventListener('click', function () { statsNF = b.dataset.v === 'nf'; renderProfile(); });
+  });
+  $('profileBtn').addEventListener('click', function () {
+    statsMode = settings.mode; statsNF = !!settings.noFlag; renderProfile(); openModal('profileModal');
+  });
   $('resetStats').addEventListener('click', function () {
     $('confirmText').textContent = 'Reset all stats and game history? This cannot be undone.';
     openModal('confirmModal');
@@ -1036,7 +1093,7 @@
   function restoreGame() {
     var s = load('ms.game', null);
     if (!s || !s.mines || s.status === 'won' || s.status === 'lost') return false;
-    if (s.mode !== settings.mode || s.diff !== settings.diff) return false;
+    if (s.mode !== settings.mode || s.diff !== settings.diff || !!s.nf !== !!settings.noFlag) return false;
     var n = s.w * s.h;
     if (s.mines.length !== n || s.cells.length !== n) return false;
     game = {
