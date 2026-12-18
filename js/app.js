@@ -661,18 +661,47 @@
     }
     return cls;
   }
+  // One group = one unit: cells that don't touch are joined by a dashed arc,
+  // and the mine count sits centred over the whole group, never on one cell.
   function drawSteps() {
-    var layer = $('hintLayer'), html = '', k = hintSteps.i;
+    var layer = $('hintLayer'), k = hintSteps.i, svg = '', badges = '', gw = game.w, steps = hintSteps.steps;
     layer.style.left = boardEl.offsetLeft + 'px'; layer.style.top = boardEl.offsetTop + 'px';
-    hintSteps.steps.slice(0, k + 1).forEach(function (st, j) {
-      var x = Infinity, y = Infinity;
-      st.cells.forEach(function (c) { var e = cellEls[c]; if (e) { x = Math.min(x, e.offsetLeft); y = Math.min(y, e.offsetTop); } });
-      if (x === Infinity) return;
-      html += '<b class="hbadge gc' + (j % 5) + (j === k ? '' : ' old') + '" style="left:' + x + 'px;top:' + y + 'px">' + st.count + '</b>';
+    var curCells = steps[k].cells, inner = steps[k].inner;
+    var depth = {}; // how many boxes already drawn on each cell, so overlaps nest instead of hiding
+    steps.slice(0, k + 1).forEach(function (st, j) {
+      var pts = st.cells.map(function (c) { var e = cellEls[c]; return e && { c: c, x: e.offsetLeft, y: e.offsetTop, w: e.offsetWidth, h: e.offsetHeight }; }).filter(Boolean);
+      if (!pts.length) return;
+      // full strength: this step, the group it builds on, and any group it overlaps
+      var live = j === k || (inner && inner.cells.join() === st.cells.join()) ||
+        st.cells.some(function (c) { return curCells.indexOf(c) >= 0; });
+      var cls = 'gc' + (j % 5) + (live ? '' : ' old');
+      pts.forEach(function (p) {
+        var d = depth[p.c] || 0, ins = 2 + d * 5;
+        depth[p.c] = d + 1;
+        svg += '<rect class="' + cls + '" x="' + (p.x + ins) + '" y="' + (p.y + ins) + '" width="' + (p.w - 2 * ins) + '" height="' + (p.h - 2 * ins) + '" rx="6"/>';
+      });
+      var x0 = Infinity, x1 = -Infinity, y0 = Infinity, top;
+      pts.forEach(function (p) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x + p.w); y0 = Math.min(y0, p.y); });
+      top = y0;
+      // join pieces that don't touch with a dashed arc, so the group reads as one
+      for (var a = 1; a < pts.length; a++) {
+        var best = null, bd = Infinity;
+        for (var b0 = 0; b0 < a; b0++) {
+          var d = Math.max(Math.abs(pts[a].c % gw - pts[b0].c % gw), Math.abs((pts[a].c / gw | 0) - (pts[b0].c / gw | 0)));
+          if (d < bd) { bd = d; best = pts[b0]; }
+        }
+        if (bd <= 1) continue;
+        // a flat arc along the top edge: the badge sits on it without covering numbers
+        var ax = pts[a].x + pts[a].w / 2, ay = pts[a].y + 3, bx = best.x + best.w / 2, by = best.y + 3;
+        var my = Math.min(ay, by) - pts[a].h * .18;
+        top = Math.min(top, Math.min(ay, by) + 4);
+        svg += '<path class="' + cls + '" d="M' + ax + ' ' + ay + ' Q' + ((ax + bx) / 2) + ' ' + my + ' ' + bx + ' ' + by + '"/>';
+      }
+      if (live) badges += '<b class="hbadge gc' + (j % 5) + '" style="left:' + ((x0 + x1) / 2) + 'px;top:' + top + 'px">' + st.count + '</b>';
     });
-    layer.innerHTML = html;
+    layer.innerHTML = '<svg class="hint-arcs" width="' + boardEl.offsetWidth + '" height="' + boardEl.offsetHeight + '">' + svg + '</svg>' + badges;
     var dots = '';
-    for (var j = 0; j <= hintSteps.steps.length; j++) dots += '<i class="' + (j <= k ? 'on gc' + (j % 5) : '') + '"></i>';
+    for (var j = 0; j <= steps.length; j++) dots += '<i class="' + (j <= k ? 'on gc' + (j % 5) : '') + '"></i>';
     $('hintDots').innerHTML = dots;
     $('hintDots').classList.remove('hidden');
   }
