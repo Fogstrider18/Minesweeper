@@ -298,3 +298,4 @@ table.stats small { display: block; color: var(--muted); font-size: 11px; white-
 .nf-btn .slash { opacity: 0; }
 .nf-btn.on .slash { opacity: 1; }
 .stats-segs { display: flex; flex-wrap: wrap; gap: 8px; }
+.haptic { position: fixed; left: -100px; top: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
