@@ -329,7 +329,8 @@ table.stats small { display: block; color: var(--muted); font-size: 11px; white-
 .pcard { margin-top: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--chrome-2); }
 .pcard h4 { margin: 0 0 10px; text-align: center; font-size: 17px; }
 .pstage { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 4px 0 2px; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: grab; }
-.board.mini { margin: 0; flex: none; pointer-events: none; align-self: center; padding: 6px; }
+.board.mini { margin: 0; flex: none; align-self: center; padding: 6px; cursor: pointer; }
+.board.mini .c { pointer-events: none; }
 .dots { display: flex; gap: 8px; }
 .dots i { width: 11px; height: 11px; border-radius: 50%; background: var(--line); cursor: pointer; transition: background .2s, transform .2s; }
 .dots i.on { background: var(--accent); transform: scale(1.15); }
