@@ -328,8 +328,6 @@
     document.querySelectorAll('#diffBar button').forEach(function (b) {
       b.classList.toggle('on', b.dataset.diff === settings.diff);
     });
-    $('nfBtn').classList.toggle('on', !!settings.noFlag);
-    $('nfBtn').setAttribute('aria-pressed', settings.noFlag ? 'true' : 'false');
     toggleBtn.style.display = settings.flag === 'toggle' && !(game && game.nf) ? '' : 'none';
     toggleBtn.classList.toggle('on', toggleFlag);
     toggleBtn.innerHTML = toggleFlag
@@ -337,7 +335,7 @@
       : '<span class="ico dig-ico"></span>';
     toggleBtn.title = toggleFlag ? 'Tapping flags' : 'Tapping opens';
     $('gameLabel').textContent = settings.diff === 'custom' ? 'Custom' : DIFFS[settings.diff].label;
-    $('gameSub').textContent = MODE_LABEL[settings.mode];
+    $('gameSub').textContent = MODE_LABEL[settings.mode] + (game && game.nf ? ' · No flags' : '');
     $('assistDot').style.display = game && game.hinted ? '' : 'none';
     var c = settings.custom;
     $('customDesc').textContent = c.w + ' × ' + c.h + ' · ' + c.m + ' mines';
@@ -862,7 +860,6 @@
   faceBtn.addEventListener('click', function () { newGame(); });
   hintBtn.addEventListener('click', hint);
   toggleBtn.addEventListener('click', function () { toggleFlag = !toggleFlag; renderBars(); });
-  $('gameBtn').addEventListener('click', function () { renderBars(); openModal('gameModal'); });
 
   document.querySelectorAll('#modeSeg button').forEach(function (b) {
     b.addEventListener('click', function () {
@@ -922,7 +919,7 @@
     $('longPressOut').textContent = settings.longPress + ' ms';
     $('cellSize').value = settings.cellSize || curCell;
     $('cellSizeOut').textContent = settings.cellSize ? settings.cellSize + ' px' : 'Auto (' + curCell + ' px)';
-    $('noFlag').checked = !!settings.noFlag;
+    $('homeNoFlag').checked = !!settings.noFlag;
   }
 
   var mql = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
@@ -947,17 +944,20 @@
     settings.cellSize = +e.target.value; saveSettings(); applyCellSize(); syncSettingsForm();
   });
   $('cellAuto').addEventListener('click', function () { settings.cellSize = 0; saveSettings(); applyCellSize(); syncSettingsForm(); });
-  function setNoFlag(on) {
-    if (!!settings.noFlag === on) return;
-    settings.noFlag = on;
+  // No flags is chosen on the start screen; it applies to the next game started there.
+  $('homeNoFlag').addEventListener('change', function (e) {
+    settings.noFlag = e.target.checked;
     saveSettings();
+    renderHomeBests();
+    syncPick();
+  });
+  // In game the settings sheet shows only gameplay options; the start screen shows everything.
+  function openSettings(full) {
     syncSettingsForm();
-    newGame(); // like switching mode: start a fresh game with or without flags
-    toast(on ? 'No flags: on' : 'No flags: off');
+    $('settingsModal').classList.toggle('ingame', !full);
+    openModal('settingsModal');
   }
-  $('noFlag').addEventListener('change', function (e) { setNoFlag(e.target.checked); });
-  $('nfBtn').addEventListener('click', function () { setNoFlag(!settings.noFlag); });
-  $('settingsBtn').addEventListener('click', function () { syncSettingsForm(); openModal('settingsModal'); });
+  $('settingsBtn').addEventListener('click', function () { openSettings(false); });
 
   /* ---------- help ---------- */
   function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
@@ -1050,6 +1050,9 @@
   });
   $('helpBtn').addEventListener('click', function () {
     renderHelp(); helpTab('stats'); closeModals(); openModal('helpModal');
+  });
+  $('patternsBtn').addEventListener('click', function () {
+    renderHelp(); helpTab('patterns'); closeModals(); openModal('helpModal');
   });
 
   /* ---------- custom ---------- */
@@ -1193,9 +1196,9 @@
   document.querySelectorAll('#statsFlagSeg button').forEach(function (b) {
     b.addEventListener('click', function () { statsNF = b.dataset.v === 'nf'; renderProfile(); });
   });
-  $('profileBtn').addEventListener('click', function () {
+  function openStats() {
     statsMode = settings.mode; statsNF = !!settings.noFlag; renderProfile(); openModal('profileModal');
-  });
+  }
   function viewName() { return MODE_LABEL[statsMode] + ' · ' + (statsNF ? 'No flags' : 'Flags'); }
   var pendingReset = null;
   function askReset(text, action) {
@@ -1352,8 +1355,8 @@
     newGame();
     hideHome();
   });
-  $('homeStats').addEventListener('click', function () { $('profileBtn').click(); });
-  $('homeSettings').addEventListener('click', function () { $('settingsBtn').click(); });
+  $('homeStats').addEventListener('click', openStats);
+  $('homeSettings').addEventListener('click', function () { openSettings(true); });
   $('homeHelp').addEventListener('click', function () { $('helpBtn').click(); });
   $('homeBtn').addEventListener('click', showHome);
 
